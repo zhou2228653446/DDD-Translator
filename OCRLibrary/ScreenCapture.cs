@@ -58,7 +58,64 @@ namespace OCRLibrary
                 return null;
 
             using (Bitmap img = isAllWin? GetAllWindow():GetWindowCapture(handle))
-                return img.Clone(rec, img.PixelFormat);
+            {
+                // 钳制到图像边界：窗口缩小后旧区域越界时，GDI+ 的 Clone 会抛
+                // OutOfMemoryException（实为参数越界），这里先收缩矩形。
+                rec.Intersect(new Rectangle(0, 0, img.Width, img.Height));
+                if (rec.Width <= 0 || rec.Height <= 0)
+                    return null;
+                try { return img.Clone(rec, img.PixelFormat); }
+                catch (OutOfMemoryException) { return null; } // 双保险，防外部构造的越界矩形
+            }
+        }
+
+        /// <summary>
+        /// 取窗口客户区尺寸（不含标题栏与 DWM 不可见边框），失败返回 Size.Empty
+        /// </summary>
+        /// <param name="handle">目标窗口句柄</param>
+        public static Size GetClientSize(IntPtr handle)
+        {
+            if (handle != IntPtr.Zero && PInvoke.GetClientRect((HWND)handle, out RECT rc))
+            {
+                int w = rc.right - rc.left;
+                int h = rc.bottom - rc.top;
+                if (w > 0 && h > 0)
+                    return new Size(w, h);
+            }
+            return Size.Empty;
+        }
+
+        /// <summary>
+        /// 截取窗口客户区。DC 原点即客户区左上角，不含标题栏与 DWM 不可见边框，
+        /// 缩放窗口时边缘不会产生固定像素的偏差。
+        /// </summary>
+        /// <param name="handle">目标窗口句柄</param>
+        public static Bitmap GetWindowClientCapture(IntPtr handle)
+        {
+            HDC hdcSrc = PInvoke.GetDC((HWND)handle);
+            if (hdcSrc == HDC.Null)
+                return null;
+
+            PInvoke.GetClientRect((HWND)handle, out RECT rc);
+            int width = rc.right - rc.left;
+            int height = rc.bottom - rc.top;
+            if (width <= 0 || height <= 0)
+            {
+                PInvoke.ReleaseDC((HWND)handle, hdcSrc);
+                return null;
+            }
+
+            HDC hdcDest = PInvoke.CreateCompatibleDC(hdcSrc);
+            HBITMAP hBitmap = PInvoke.CreateCompatibleBitmap(hdcSrc, width, height);
+            HGDIOBJ hOld = PInvoke.SelectObject(hdcDest, hBitmap);
+            PInvoke.BitBlt(hdcDest, 0, 0, width, height, hdcSrc, 0, 0, ROP_CODE.SRCCOPY | ROP_CODE.CAPTUREBLT);
+            PInvoke.SelectObject(hdcDest, hOld);
+            PInvoke.DeleteDC(hdcDest);
+            PInvoke.ReleaseDC((HWND)handle, hdcSrc);
+
+            Bitmap img = Image.FromHbitmap(hBitmap);
+            PInvoke.DeleteObject(hBitmap);
+            return img;
         }
 
         /// <summary>
