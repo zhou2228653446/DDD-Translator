@@ -93,7 +93,7 @@ namespace OCRLibrary
         public static Bitmap GetWindowClientCapture(IntPtr handle)
         {
             HDC hdcSrc = PInvoke.GetDC((HWND)handle);
-            if (hdcSrc == HDC.Null)
+            if (hdcSrc == default)
                 return null;
 
             PInvoke.GetClientRect((HWND)handle, out RECT rc);
