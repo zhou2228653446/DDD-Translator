@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using SQLHelperLibrary;
 using TranslatorLibrary;
 
 namespace MisakaTranslator_WPF.GuidePages
@@ -53,6 +54,10 @@ namespace MisakaTranslator_WPF.GuidePages
                         $"UPDATE game_library SET src_lang = '{Common.UsingSrcLang}' WHERE gameid = {Common.GameID};");
                     GameLibraryHelper.sqlHelper.ExecuteSql(
                         $"UPDATE game_library SET dst_lang = '{Common.UsingDstLang}' WHERE gameid = {Common.GameID};");
+
+                    //OCR档案整体落库（区域+基准+识别配置+热键一次写入）；Hook流程此字段为null，Save自带保护
+                    OCRProfileHelper.Save(Common.PendingOCRProfile);
+                    Common.PendingOCRProfile = null;
                 }
 
                 //使用路由事件机制通知窗口来完成下一步操作

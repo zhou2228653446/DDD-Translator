@@ -43,6 +43,8 @@ namespace MisakaTranslator_WPF
 
         public static GlobalHotKey GlobalOCRHotKey; //全局OCR热键
 
+        public static SQLHelperLibrary.OCRProfile PendingOCRProfile; //OCR向导页间累积的档案，末页(语言页)统一落库
+
         /// <summary>
         /// 导出Textractor历史记录，返回是否成功的结果
         /// </summary>

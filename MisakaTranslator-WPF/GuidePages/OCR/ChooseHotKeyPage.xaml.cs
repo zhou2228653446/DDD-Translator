@@ -92,7 +92,14 @@ namespace MisakaTranslator_WPF.GuidePages.OCR
                 Common.UsingHotKey = HotKey;
                 Common.UsingOCRDelay = delay;
 
-                //存入数据库
+                //随档案一起落库（实际写库在语言页统一进行）
+                if (Common.PendingOCRProfile != null)
+                {
+                    Common.PendingOCRProfile.HotKey = HotKey.IsMouse
+                        ? "M:" + (int)HotKey.MouseButton
+                        : "K:" + (int)HotKey.KeyCode;
+                    Common.PendingOCRProfile.Delay = delay;
+                }
 
                 //使用路由事件机制通知窗口来完成下一步操作
                 PageChangeRoutedEventArgs args = new PageChangeRoutedEventArgs(PageChange.PageChangeRoutedEvent, this)

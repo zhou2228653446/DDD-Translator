@@ -1,6 +1,7 @@
 ﻿using HandyControl.Controls;
 using KeyboardMouseHookLibrary;
 using OCRLibrary;
+using SQLHelperLibrary;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -16,6 +17,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using TextHookLibrary;
 
 namespace MisakaTranslator_WPF.GuidePages.OCR
 {
@@ -119,14 +121,15 @@ namespace MisakaTranslator_WPF.GuidePages.OCR
                 return;
             }
             BitmapImage img;
-            
+
             if (isAllWin)
             {
                 img = ImageProcFunc.ImageToBitmapImage(ScreenCapture.GetAllWindow());
             }
             else
             {
-                img = ImageProcFunc.ImageToBitmapImage(ScreenCapture.GetWindowCapture(SelectedHwnd));
+                // 用客户区截图，与运行时还原基准（GetClientSize）一致
+                img = ImageProcFunc.ImageToBitmapImage(ScreenCapture.GetWindowClientCapture(SelectedHwnd));
             }
 
             ScreenCaptureWindow scw = new ScreenCaptureWindow(img);
@@ -146,6 +149,47 @@ namespace MisakaTranslator_WPF.GuidePages.OCR
             Common.isAllWindowCap = isAllWin;
             Common.OCRWinHwnd = SelectedHwnd;
             Common.ocr.SetOCRArea(SelectedHwnd, OCRArea, isAllWin);
+
+            Common.PendingOCRProfile = null;
+
+            // 仅窗口模式持久化：全屏模式无窗口句柄，无PID可挂档案
+            if (!isAllWin && SelectedHwnd != IntPtr.Zero)
+            {
+                // 基准尺寸 = 框选时的客户区（与运行时还原基准一致）
+                var client = ScreenCapture.GetClientSize(SelectedHwnd);
+
+                uint pid = FindWindowInfo.GetProcessIDByHWND(SelectedHwnd);
+                string path = ProcessHelper.FindProcessPath((int)pid, false);
+                bool isx64 = false;
+                if (path == "")
+                {
+                    path = ProcessHelper.FindProcessPath((int)pid, true);
+                    isx64 = true;
+                }
+
+                if (path != "" && !client.IsEmpty)
+                {
+                    int gid = GameLibraryHelper.GetGameID(path); // 已存在则复用，否则新建
+                    if (gid > 0)
+                    {
+                        GameLibraryHelper.sqlHelper.ExecuteSql(
+                            $"UPDATE game_library SET transmode = 2, isx64 = '{isx64}' WHERE gameid = {gid};");
+
+                        Common.PendingOCRProfile = new OCRProfile
+                        {
+                            GameID = gid,
+                            BaseW = client.Width,
+                            BaseH = client.Height,
+                            X = OCRArea.X,
+                            Y = OCRArea.Y,
+                            W = OCRArea.Width,
+                            H = OCRArea.Height,
+                            IsAllWin = false
+                        };
+                        Common.GameID = gid; // 后续页的语言/档案写入将真正生效
+                    }
+                }
+            }
 
             //使用路由事件机制通知窗口来完成下一步操作
             PageChangeRoutedEventArgs args = new PageChangeRoutedEventArgs(PageChange.PageChangeRoutedEvent, this);

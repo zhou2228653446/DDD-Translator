@@ -226,10 +226,15 @@ namespace MisakaTranslator_WPF {
             }
 
             Common.GameID = gameInfoList[gid].GameID;
-            Common.transMode = 1;
             Common.UsingDstLang = gameInfoList[gid].DstLang;
             Common.UsingSrcLang = gameInfoList[gid].SrcLang;
             Common.UsingRepairFunc = gameInfoList[gid].RepairFunc;
+
+            if (gameInfoList[gid].TransMode == 2) {
+                StartTranslateByGidOCR(gameInfoList[gid], pidList);
+                return;
+            }
+            Common.transMode = 1;
 
             switch (Common.UsingRepairFunc) {
                 case "RepairFun_RemoveSingleWordRepeat":
@@ -279,6 +284,135 @@ namespace MisakaTranslator_WPF {
 
         private void CloseDrawerBtn_Click(object sender, RoutedEventArgs e) {
             GameInfoDrawer.IsOpen = false;
+        }
+
+        /// <summary>
+        /// OCR 游戏一键启动：按档案还原区域（比例缩放 + 钳制），档案缺失或失效则回落向导。
+        /// </summary>
+        private void StartTranslateByGidOCR(GameInfo game, List<Process> pidList) {
+            var profile = SQLHelperLibrary.OCRProfileHelper.Get(game.GameID);
+            if (profile == null || profile.BaseW <= 0 || profile.BaseH <= 0) {
+                new GameGuideWindow(2).Show(); //无档案，走完整向导
+                return;
+            }
+
+            //HWND跨启动会变：通过进程重新定位主窗口
+            IntPtr gameHwnd = IntPtr.Zero;
+            foreach (var p in pidList) {
+                if (p.MainWindowHandle != IntPtr.Zero) {
+                    gameHwnd = p.MainWindowHandle;
+                    break;
+                }
+            }
+            if (gameHwnd == IntPtr.Zero) {
+                HandyControl.Controls.Growl.WarningGlobal("未找到游戏窗口，请确认游戏已启动且未最小化");
+                return;
+            }
+
+            var cur = ScreenCapture.GetClientSize(gameHwnd);
+            if (cur.IsEmpty) {
+                HandyControl.Controls.Growl.WarningGlobal("无法获取游戏窗口尺寸");
+                return;
+            }
+
+            //比例还原：当前客户区 / 框选时基准
+            double kx = (double)cur.Width / profile.BaseW;
+            double ky = (double)cur.Height / profile.BaseH;
+
+            var rect = new System.Drawing.Rectangle(
+                (int)Math.Round(profile.X * kx),
+                (int)Math.Round(profile.Y * ky),
+                (int)Math.Round(profile.W * kx),
+                (int)Math.Round(profile.H * ky));
+
+            //钳制到当前客户区边界，防窗口剧变后越界
+            rect.Intersect(new System.Drawing.Rectangle(0, 0, cur.Width, cur.Height));
+            if (rect.Width < 10 || rect.Height < 10) {
+                HandyControl.Controls.Growl.WarningGlobal("OCR 区域已因窗口尺寸变化失效，请重新框选");
+                new GameGuideWindow(2).Show();
+                return;
+            }
+
+            if (Math.Abs(kx - 1) > 0.2 || Math.Abs(ky - 1) > 0.2) {
+                HandyControl.Controls.Growl.InfoGlobal("窗口尺寸与框选时差异较大，已按比例还原识别区域（建议重新框选以提高精度）");
+            }
+
+            //热键必须先恢复，TranslateWindow.MouseKeyboardHook_Init 依赖它
+            Common.UsingHotKey = ParseHotKeyString(profile.HotKey);
+            if (Common.UsingHotKey == null) {
+                HandyControl.Controls.Growl.WarningGlobal("OCR 触发键档案缺失，请重走OCR向导补齐");
+                new GameGuideWindow(2).Show();
+                return;
+            }
+            Common.UsingOCRDelay = profile.Delay;
+
+            //初始化OCR引擎（与向导/全局OCR同一套判断）
+            Common.ocr = OCRCommon.OCRAuto(Common.appSettings.OCRsource);
+            bool ok;
+            switch (Common.appSettings.OCRsource) {
+                case "TesseractOCR":
+                case "WindowsOCR":
+                    ok = Common.ocr.OCR_Init("", "");
+                    break;
+                case "BaiduOCR":
+                    ok = Common.ocr.OCR_Init(Common.appSettings.BDOCR_APIKEY, Common.appSettings.BDOCR_SecretKey);
+                    break;
+                case "BaiduFanyiOCR":
+                    ok = Common.ocr.OCR_Init(Common.appSettings.BDappID, Common.appSettings.BDsecretKey);
+                    break;
+                case "TencentOCR":
+                    ok = Common.ocr.OCR_Init(Common.appSettings.TXOSecretId, Common.appSettings.TXOSecretKey);
+                    break;
+                case "TesseractCli":
+                    ok = Common.ocr.OCR_Init(Common.appSettings.TesseractCli_Path, Common.appSettings.TesseractCli_Args);
+                    break;
+                default:
+                    ok = false;
+                    break;
+            }
+            if (!ok) {
+                HandyControl.Controls.Growl.ErrorGlobal("OCR 初始化失败：" + Common.ocr.GetLastError());
+                return;
+            }
+
+            //还原会话状态并打开翻译窗
+            Common.transMode = 2;
+            Common.UsingRepairFunc = null;
+            Common.ocr.SetOCRArea(gameHwnd, rect, false); //一律窗口模式（客户区坐标）
+            Common.ocr.SetOCRSourceLang(profile.Lang);
+            Common.ocr.SetOCRSourceImgProc(profile.ImgProc);
+
+            var tw = new TranslateWindow();
+            tw.Show();
+        }
+
+        /// <summary>
+        /// "K:键码" / "M:L" / "M:R" → HotKeyInfo（与 ChooseHotKeyPage 的写入对称）。
+        /// 解析失败返回 null。
+        /// </summary>
+        private static HotKeyInfo ParseHotKeyString(string s) {
+            if (string.IsNullOrEmpty(s)) return null;
+            var parts = s.Split(':');
+            if (parts.Length != 2) return null;
+
+            var info = new HotKeyInfo();
+            try {
+                if (parts[0] == "M") {
+                    info.IsMouse = true;
+                    info.MouseButton = (System.Windows.Forms.MouseButtons)int.Parse(parts[1]);
+                }
+                else if (parts[0] == "K") {
+                    info.IsMouse = false;
+                    info.KeyCode = (System.Windows.Forms.Keys)int.Parse(parts[1]);
+                }
+                else {
+                    return null;
+                }
+            }
+            catch (FormatException) {
+                return null;
+            }
+            return info;
         }
 
         private async void StartBtn_Click(object sender, RoutedEventArgs e) {

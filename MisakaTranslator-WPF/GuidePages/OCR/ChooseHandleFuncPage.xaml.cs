@@ -167,7 +167,13 @@ namespace MisakaTranslator_WPF.GuidePages.OCR
 
         private void ConfirmBtn_Click(object sender, RoutedEventArgs e)
         {
-            Common.GameID = -1;//OCR暂时还不支持保存,因此强制给值-1
+            if (Common.PendingOCRProfile != null)
+            {
+                Common.PendingOCRProfile.ImgProc =
+                    ImageProcFunc.lstHandleFun[ImageProcFunclist[HandleFuncCombox.SelectedIndex]];
+                Common.PendingOCRProfile.Lang =
+                    ImageProcFunc.lstOCRLang[Langlist[OCRLangCombox.SelectedIndex]];
+            }
 
             //使用路由事件机制通知窗口来完成下一步操作
             PageChangeRoutedEventArgs args = new PageChangeRoutedEventArgs(PageChange.PageChangeRoutedEvent, this);
