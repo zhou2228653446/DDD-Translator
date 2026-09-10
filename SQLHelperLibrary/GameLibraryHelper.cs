@@ -146,10 +146,17 @@ namespace SQLHelperLibrary
             {
                 var gameInfo = new GameInfo();
 
-                if (gameI[4] == "" || gameI[5] == "" || gameI[6] == "" || gameI[9] == "" || gameI[10] == "" || gameI[11] == "")
+                bool isOCR = gameI[3] == "2";
+
+                // Hook 游戏：必须完整走完导航；OCR 游戏：只要有语言即可显示
+                if (!isOCR && (gameI[4] == "" || gameI[5] == "" || gameI[6] == "" || gameI[9] == "" || gameI[10] == "" || gameI[11] == ""))
                 {
                     //没有完整走完导航的游戏，这时就不需要显示这个库
-                    continue;   
+                    continue;
+                }
+                if (isOCR && (gameI[4] == "" || gameI[5] == ""))
+                {
+                    continue;
                 }
 
                 gameInfo.GameID = int.Parse(gameI[0]);
@@ -218,6 +225,7 @@ namespace SQLHelperLibrary
         /// <returns></returns>
         public static bool DeleteGameByID(int gameID) {
             var ret = sqlHelper.ExecuteSql($"DELETE FROM game_library WHERE gameid = {gameID};");
+            OCRProfileHelper.Delete(gameID); // 级联删除OCR档案，防孤儿行
             return ret != -1;
         }
 
