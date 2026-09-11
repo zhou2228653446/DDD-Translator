@@ -108,6 +108,29 @@ namespace TextHookLibrary {
             get { lock (syncRoot) return new Queue<string>(textractorOutPutHistory); }
         }
 
+        //———— P3 诊断统计（2026-09-11）：跨 Init 累计，Int32 足够（每行最多溢出需 21 亿次输出）————
+        private long statTotalLines;        //收到的总输出行数（含空行）
+        private long statParsedLines;       //成功解析为候选的行数
+        private long statDispatchedLines;   //派发到 UI 事件的行数（选中/重选/翻译）
+        private long statDroppedLines;      //解析失败/被过滤丢弃的行数
+        private long statLastActivityTick = -1; //最后一次收到输出的 Environment.TickCount
+
+        /// <summary>诊断快照：用于导出历史/排查问题（线程安全）</summary>
+        public (long total, long parsed, long dispatched, long dropped, int idleSeconds) GetOutputStats() {
+            lock (syncRoot) {
+                long now =
+#if NETCOREAPP
+                    Environment.TickCount64;
+#else
+                    Environment.TickCount; //net472 无 TickCount64；int 回绕仅在连续运行 24.9 天后影响一次 idle 计算，诊断用途可接受
+#endif
+                int idle = statLastActivityTick < 0
+                    ? -1
+                    : (int)((now - statLastActivityTick) / 1000);
+                return (statTotalLines, statParsedLines, statDispatchedLines, statDroppedLines, idle);
+            }
+        }
+
         /// <summary>
         /// 本对象所有可变状态的同步根
         /// </summary>
@@ -453,17 +476,31 @@ namespace TextHookLibrary {
         void OutputHandler(object sendingProcess, DataReceivedEventArgs outLine) {
             try {
                 string line = outLine?.Data;
+                lock (syncRoot) {
+                    statTotalLines++;
+#if NETCOREAPP
+                    statLastActivityTick = Environment.TickCount64;
+#else
+                    statLastActivityTick = Environment.TickCount;
+#endif
+                }
                 AddTextractorHistory(line);
 
                 if (pause || closing)
                     return;
 
                 TextHookData data = DealTextratorOutput(line);
-                if (data == null)
+                if (data == null) {
+                    lock (syncRoot) statDroppedLines++;
                     return;
+                }
 
-                if (data.HookFunc == "Console" || data.HookFunc == "Clipboard" || data.HookFunc == "")
+                if (data.HookFunc == "Console" || data.HookFunc == "Clipboard" || data.HookFunc == "") {
+                    lock (syncRoot) statDroppedLines++;
                     return;
+                }
+
+                lock (syncRoot) statParsedLines++;
 
                 HookSelectRecvEventArgs selectArgs = null;
                 HookSelectRecvEventArgs reSelectArgs = null;
@@ -514,6 +551,7 @@ namespace TextHookLibrary {
 
                 //每个事件独立 try/catch：订阅方抛异常不能影响 Textractor 输出线程
                 if (selectArgs != null) {
+                    lock (syncRoot) statDispatchedLines++;
                     try { HFSevent?.Invoke(this, selectArgs); }
                     catch (Exception ex) { Debug.WriteLine("[TextHookHandle] HFSevent 处理异常：" + ex); }
                 }

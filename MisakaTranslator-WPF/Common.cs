@@ -64,6 +64,14 @@ namespace MisakaTranslator_WPF
                     FileStream fs = new FileStream("TextractorOutPutHistory.txt", FileMode.Create);
                     StreamWriter sw = new StreamWriter(fs);
 
+                    //P3 诊断增强：导出时附带输出统计，便于排查「收不到文本」类问题
+                    try
+                    {
+                        var (total, parsed, dispatched, dropped, idleSeconds) = textHooker.GetOutputStats();
+                        sw.WriteLine($"===== 诊断统计 (总行数:{total} 解析:{parsed} 派发:{dispatched} 丢弃:{dropped} 距最后输出:{idleSeconds}s) =====");
+                    }
+                    catch { /* 旧版本程序集或统计不可用时不影响主导出 */ }
+
                     sw.WriteLine("=================以下是Textractor的历史输出记录================");
                     string[] history = textHooker.TextractorOutPutHistory.ToArray();
                     for (int i = 0; i < history.Length; i++)
