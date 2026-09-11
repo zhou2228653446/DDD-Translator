@@ -218,7 +218,8 @@
     <sys:String x:Key="ChooseHookFuncPage_NextErrorHint">Select a hook method first.</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_HookApplyHint">Hook applied, please confirm the item text again.</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_HookApplyErrorHint">You need to input first.</sys:String>
-    <sys:String x:Key="ChooseHookFuncPage_PauseHint">Refreshing is paused.</sys:String>
+    <sys:String x:Key="ChooseHookFuncPage_PauseHint">Refreshing paused. Press Esc again to resume.</sys:String>
+    <sys:String x:Key="ChooseHookFuncPage_ResumeHint">Refreshing resumed.</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_AutoRecommendHint">A candidate that looks like game text has been auto-selected (heuristic). Pick another one if it is wrong.</sys:String>
 
     <sys:String x:Key="ChooseTextRepairFuncPage_Introduce">Play the game, let the text change, and choose or customize the method to reduce text replicates.</sys:String>

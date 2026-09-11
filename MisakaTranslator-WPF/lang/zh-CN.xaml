@@ -215,7 +215,8 @@
     <sys:String x:Key="ChooseHookFuncPage_NextErrorHint">请选择一项Hook方法后进入下一步！</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_HookApplyHint">已提交Hook申请，请重新确认！</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_HookApplyErrorHint">请输入内容后再确认！</sys:String>
-    <sys:String x:Key="ChooseHookFuncPage_PauseHint">已强制暂停刷新</sys:String>
+    <sys:String x:Key="ChooseHookFuncPage_PauseHint">已暂停刷新，再按 Esc 恢复</sys:String>
+    <sys:String x:Key="ChooseHookFuncPage_ResumeHint">已恢复刷新</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_AutoRecommendHint">已为您自动选中一项疑似游戏文本的候选（启发式推荐），如不正确请自行选择其他项。</sys:String>
 
     <sys:String x:Key="ChooseTextRepairFuncPage_Introduce">进行游戏并使游戏中文本发生变化，然后选择一种适合您游戏的去重方法，部分方法需要提供参数。</sys:String>

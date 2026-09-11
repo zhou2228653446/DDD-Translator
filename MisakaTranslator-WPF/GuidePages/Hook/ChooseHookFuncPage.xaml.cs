@@ -108,8 +108,9 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                 string hookAdd = lstData[HookFunListView.SelectedIndex].HookAddress;
                 int pid = lstData[HookFunListView.SelectedIndex].GamePID;
 
-                //先关闭对本窗口的输出
+                //先关闭对本窗口的输出（若正处于 Esc 暂停态，退订是幂等的；复位标志防止状态残留）
                 Common.textHooker.HFSevent -= DataRecvEventHandler;
+                pausedByEsc = false;
 
                 //先要将需要用到的方法注明，再进行后续卸载操作
                 Common.textHooker.AddHookCode(lstData[HookFunListView.SelectedIndex].HookCode);
@@ -138,7 +139,8 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                         if (Common.GameID != -1)
                         {
                             GameLibraryHelper.sqlHelper.ExecuteSql(
-                                $"UPDATE game_library SET isMultiHook = '{"True"}' WHERE gameid = {Common.GameID};");
+                                "UPDATE game_library SET isMultiHook = @v WHERE gameid = @gid;",
+                                new Dictionary<string, object> { { "@v", "True" }, { "@gid", Common.GameID } });
                         }
 
                         break;
@@ -151,15 +153,19 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                     if (Common.GameID != -1)
                     {
                         GameLibraryHelper.sqlHelper.ExecuteSql(
-                            $"UPDATE game_library SET isMultiHook = '{"False"}' WHERE gameid = {Common.GameID};");
+                            "UPDATE game_library SET isMultiHook = @v WHERE gameid = @gid;",
+                            new Dictionary<string, object> { { "@v", "False" }, { "@gid", Common.GameID } });
                     }
                 }
 
                 if (Common.GameID != -1)
                 {
-                    GameLibraryHelper.sqlHelper.ExecuteSql($"UPDATE game_library SET transmode = {"1"} WHERE gameid = {Common.GameID};");
                     GameLibraryHelper.sqlHelper.ExecuteSql(
-                        $"UPDATE game_library SET hookcode = '{lstData[HookFunListView.SelectedIndex].HookCode}' WHERE gameid = {Common.GameID};");
+                        "UPDATE game_library SET transmode = @v WHERE gameid = @gid;",
+                        new Dictionary<string, object> { { "@v", "1" }, { "@gid", Common.GameID } });
+                    GameLibraryHelper.sqlHelper.ExecuteSql(
+                        "UPDATE game_library SET hookcode = @v WHERE gameid = @gid;",
+                        new Dictionary<string, object> { { "@v", lstData[HookFunListView.SelectedIndex].HookCode }, { "@gid", Common.GameID } });
 
                     if (LastCustomHookCode != "NULL")
                     {
@@ -173,7 +179,8 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                         {
                             //记录这个特殊码到数据库
                             GameLibraryHelper.sqlHelper.ExecuteSql(
-                                $"UPDATE game_library SET hookcode_custom = '{LastCustomHookCode}' WHERE gameid = {Common.GameID};");
+                                "UPDATE game_library SET hookcode_custom = @v WHERE gameid = @gid;",
+                                new Dictionary<string, object> { { "@v", LastCustomHookCode }, { "@gid", Common.GameID } });
                         }
                         else if (result == MessageBoxResult.No)
                         {
@@ -182,13 +189,15 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                         } else{
                             //不记录特殊码，但也要写NULL
                             GameLibraryHelper.sqlHelper.ExecuteSql(
-                                $"UPDATE game_library SET hookcode_custom = '{"NULL"}' WHERE gameid = {Common.GameID};");
+                                "UPDATE game_library SET hookcode_custom = @v WHERE gameid = @gid;",
+                                new Dictionary<string, object> { { "@v", "NULL" }, { "@gid", Common.GameID } });
 
                         }
                     }
                     else {
                         GameLibraryHelper.sqlHelper.ExecuteSql(
-                            $"UPDATE game_library SET hookcode_custom = '{"NULL"}' WHERE gameid = {Common.GameID};");
+                            "UPDATE game_library SET hookcode_custom = @v WHERE gameid = @gid;",
+                            new Dictionary<string, object> { { "@v", "NULL" }, { "@gid", Common.GameID } });
                     }
 
                 }
@@ -228,13 +237,27 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
             InputDrawer.IsOpen = false;
         }
 
+        //Esc 暂停状态标志：true=已暂停（退订），false=刷新中（已订阅）
+        bool pausedByEsc = false;
+
         private void Page_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape) {
-                Common.textHooker.HFSevent -= DataRecvEventHandler;
-                HandyControl.Controls.Growl.Warning(Application.Current.Resources["ChooseHookFuncPage_PauseHint"].ToString());
+                //2026-09-11 修正：原实现永久退订事件且无恢复路径，用户按一次 Esc 后
+                //候选列表就再也不刷新，只能重走向导。改为 Esc 在 暂停/恢复 间切换。
+                if (pausedByEsc) {
+                    Common.textHooker.HFSevent += DataRecvEventHandler;
+                    pausedByEsc = false;
+                    HandyControl.Controls.Growl.Info(Application.Current.Resources["ChooseHookFuncPage_ResumeHint"].ToString());
+                }
+                else {
+                    Common.textHooker.HFSevent -= DataRecvEventHandler;
+                    pausedByEsc = true;
+                    HandyControl.Controls.Growl.Warning(Application.Current.Resources["ChooseHookFuncPage_PauseHint"].ToString());
+                }
+                e.Handled = true;
             }
-            
+
         }
 
         private void CannotfindHookBtn_Click(object sender, RoutedEventArgs e)
