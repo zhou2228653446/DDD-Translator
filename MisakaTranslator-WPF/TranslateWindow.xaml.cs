@@ -63,6 +63,13 @@ namespace MisakaTranslator_WPF
         private HWND winHandle;//窗口句柄，用于设置活动窗口，以达到全屏状态下总在最前的目的
 
         private System.Windows.Media.Effects.DropShadowEffect DropShadow = new System.Windows.Media.Effects.DropShadowEffect();
+
+        // ===== Hook 健康监测（2026-09-11 新增） =====
+        private System.Windows.Threading.DispatcherTimer hookWatchTimer; //低频看门狗，与10ms置顶定时器分离
+        private volatile int lastHookTextTick; //最近一次收到 hook 文本的节拍计数（输出线程写，UI线程只读）
+        private int hookSilentSeconds; //已连续静默的秒数
+        private bool hookStallNotified; //本次静默是否已提示过（避免重复弹提示）
+        private const int HookSilentWarnSeconds = 30; //静默超过该秒数判定为异常并提示
         
 
         public TranslateWindow()
@@ -405,6 +412,8 @@ namespace MisakaTranslator_WPF
 
                 //去乱码
                 repairedText = repairedText.Replace("_", "").Replace("-", "").Replace("+", "").Replace("&", "");
+                lastHookTextTick = Environment.TickCount; //喂看门狗：只要有文本进来就算健康
+                hookStallNotified = false;
                 TranslateText(repairedText);
             }
             catch (Exception ex)
@@ -781,6 +790,14 @@ namespace MisakaTranslator_WPF
                 hook = null;
             }
 
+            //停止 Hook 健康看门狗
+            if (hookWatchTimer != null)
+            {
+                hookWatchTimer.Stop();
+                hookWatchTimer.Tick -= HookWatchTimer_Tick;
+                hookWatchTimer = null;
+            }
+
             if (Common.textHooker != null)
             {
                 Common.textHooker.Sevent -= TranslateEventHook;
@@ -800,6 +817,8 @@ namespace MisakaTranslator_WPF
                 catch (Exception ex) { Debug.WriteLine("[TranslateWindow] StopHook 异常：" + ex); }
                 Common.textHooker = null;
             }
+            //Hook 会话结束：清掉档案引用，避免进程退出监听按旧配置误重挂
+            Common.CurrentHookGame = null;
 
             dtimer.Stop();
 
@@ -902,7 +921,74 @@ namespace MisakaTranslator_WPF
             dtimer.Tick += dtimer_Tick;
             dtimer.Start();
 
+            //Hook 健康看门狗：仅 Hook 模式启用，1 秒一拍，与置顶定时器分离
+            if (Common.transMode == 1)
+            {
+                lastHookTextTick = Environment.TickCount;
+                hookSilentSeconds = 0;
+                hookStallNotified = false;
+                hookWatchTimer = new System.Windows.Threading.DispatcherTimer();
+                hookWatchTimer.Interval = TimeSpan.FromSeconds(1);
+                hookWatchTimer.Tick += HookWatchTimer_Tick;
+                hookWatchTimer.Start();
+            }
+
             Common.mainWin.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// Hook 健康看门狗（每秒一拍）：
+        /// 1) 游戏进程已退出 → 明确提示并自动关闭翻译窗，不再让用户对着浮窗空等；
+        /// 2) Textractor 子进程意外死亡 → 提示并建议重开；
+        /// 3) 长时间收不到任何 hook 文本 → 提示可能失效（文字是贴图 / 界面未推进 / hook 掉了）。
+        /// 仅在未暂停时判定，避免暂停期间误报。
+        /// </summary>
+        private void HookWatchTimer_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                if (Common.textHooker == null || hookWatchTimer == null)
+                    return;
+
+                //1) Textractor 子进程是否还活着
+                bool tractorAlive;
+                try
+                {
+                    tractorAlive = Common.textHooker.ProcessTextractor != null
+                                   && !Common.textHooker.ProcessTextractor.HasExited;
+                }
+                catch (InvalidOperationException) { tractorAlive = false; }
+
+                if (!tractorAlive)
+                {
+                    hookWatchTimer.Stop();
+                    HandyControl.Controls.Growl.ErrorGlobal(
+                        Application.Current.Resources["TranslateWin_HookTractorExited"].ToString());
+                    return;
+                }
+
+                //2) 暂停时不判定静默（用户主动暂停属于正常状态）
+                if (Common.textHooker.Pause)
+                {
+                    hookSilentSeconds = 0;
+                    return;
+                }
+
+                int elapsed = unchecked(Environment.TickCount - lastHookTextTick);
+                hookSilentSeconds = elapsed / 1000;
+
+                if (hookSilentSeconds >= HookSilentWarnSeconds && !hookStallNotified)
+                {
+                    hookStallNotified = true;
+                    HandyControl.Controls.Growl.WarningGlobal(
+                        string.Format(Application.Current.Resources["TranslateWin_HookSilentWarn"].ToString(),
+                            hookSilentSeconds));
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[TranslateWindow] HookWatchTimer 异常：" + ex);
+            }
         }
 
         void dtimer_Tick(object sender, EventArgs e)

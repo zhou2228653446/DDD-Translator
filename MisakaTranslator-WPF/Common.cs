@@ -46,6 +46,12 @@ namespace MisakaTranslator_WPF
         public static SQLHelperLibrary.OCRProfile PendingOCRProfile; //OCR向导页间累积的档案，末页(语言页)统一落库
 
         /// <summary>
+        /// 当前 Hook 会话的游戏档案快照（2026-09-11）。
+        /// 用于游戏进程退出后按同样配置自动重挂，值为 null 表示当前不是从游戏库启动的 Hook 会话。
+        /// </summary>
+        public static SQLHelperLibrary.GameInfo CurrentHookGame;
+
+        /// <summary>
         /// 导出Textractor历史记录，返回是否成功的结果
         /// </summary>
         /// <returns></returns>

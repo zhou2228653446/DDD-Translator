@@ -235,6 +235,8 @@ namespace MisakaTranslator_WPF {
                 return;
             }
             Common.transMode = 1;
+            Common.CurrentHookGame = gameInfoList[gid]; //记录本次 Hook 会话的档案，供游戏重开后自动重挂
+            WatchGameProcess(pidList); //监听游戏进程退出，退出后提供「自动重挂」
 
             switch (Common.UsingRepairFunc) {
                 case "RepairFun_RemoveSingleWordRepeat":
@@ -282,6 +284,127 @@ namespace MisakaTranslator_WPF {
                 var tw = new TranslateWindow();
                 tw.Show();
             }
+        }
+
+        /// <summary>
+        /// 监听游戏进程退出（2026-09-11 新增）。
+        /// 游戏重启后 PID 会变、Hook 全丢，原实现要求用户重走整个向导；
+        /// 这里在检测到进程退出后，按记录的特殊码自动重新定位窗口并重挂。
+        /// </summary>
+        /// <param name="pidList">本次注入的进程列表</param>
+        private void WatchGameProcess(List<Process> pidList) {
+            if (pidList == null || pidList.Count == 0)
+                return;
+
+            var watched = pidList[0];
+            string exePath;
+            try { exePath = Common.CurrentHookGame?.FilePath; }
+            catch (Exception) { exePath = null; }
+
+            watched.EnableRaisingEvents = true;
+            watched.Exited += async (s, e) => {
+                try {
+                    //等游戏完全退出，避免刚关就被判定
+                    await Task.Delay(1000);
+
+                    var game = Common.CurrentHookGame;
+                    if (game == null || Common.transMode != 1)
+                        return; //已切到别的会话，不再干预
+
+                    //主动清理旧的 Hook 会话（此时游戏已退出，detach 会被跳过，直接 Kill 子进程）
+                    if (Common.textHooker != null)
+                    {
+                        try { await Common.textHooker.StopHook(); }
+                        catch (Exception ex) { Debug.WriteLine("[MainWindow] 进程退出清理 Hook 异常：" + ex); }
+                        Common.textHooker = null;
+                    }
+
+                    //询问用户是否在游戏重开后自动重挂
+                    var result = Application.Current.Dispatcher.Invoke(() =>
+                        HandyControl.Controls.MessageBox.Show(
+                            Application.Current.Resources["MainWindow_GameExitedRehook_Ask"].ToString(),
+                            Application.Current.Resources["MessageBox_Ask"].ToString(),
+                            MessageBoxButton.YesNo, MessageBoxImage.Question));
+
+                    if (result != MessageBoxResult.Yes)
+                        return;
+
+                    //轮询等待同名进程重新出现（最多 5 分钟），出现后按同样配置重挂
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    while (sw.Elapsed.TotalMinutes < 5)
+                    {
+                        await Task.Delay(2000);
+                        if (Common.transMode != 1 || Common.CurrentHookGame != game)
+                            return; //用户中途切了别的会话
+
+                        List<Process> newPids = null;
+                        try
+                        {
+                            foreach (var (pid, path) in ProcessHelper.GetProcessesData(game.Isx64))
+                                if (path == exePath)
+                                {
+                                    newPids = ProcessHelper.FindSameNameProcess(pid);
+                                    break;
+                                }
+                        }
+                        catch (Exception ex) { Debug.WriteLine("[MainWindow] 查找重开进程异常：" + ex); }
+
+                        if (newPids == null || newPids.Count == 0)
+                            continue;
+
+                        //重挂：复用同一套配置（特殊码、去重、语言）
+                        await Application.Current.Dispatcher.InvokeAsync(async () =>
+                        {
+                            try
+                            {
+                                Common.textHooker = newPids.Count == 1
+                                    ? new TextHookHandle(newPids[0].Id)
+                                    : new TextHookHandle(newPids);
+
+                                if (!Common.textHooker.Init(game.Isx64
+                                        ? Common.appSettings.Textractor_Path64
+                                        : Common.appSettings.Textractor_Path32))
+                                {
+                                    HandyControl.Controls.MessageBox.Show(
+                                        Application.Current.Resources["MainWindow_TextractorError_Hint"].ToString());
+                                    Common.textHooker = null;
+                                    return;
+                                }
+
+                                Common.textHooker.AddHookCode(game.Hookcode);
+                                Common.textHooker.HookCode_Custom = game.HookCodeCustom;
+
+                                if (game.IsMultiHook)
+                                {
+                                    //重复码游戏需要用户再次确认 Hook 方法，走重选向导
+                                    new GameGuideWindow(3).Show();
+                                }
+                                else
+                                {
+                                    Common.textHooker.MisakaCodeList = null;
+                                    await Common.textHooker.StartHook(Convert.ToBoolean(Common.appSettings.AutoHook));
+                                    await WaitForHookReadyAsync(newPids, 5000);
+                                    await Common.textHooker.Auto_AddHookToGame();
+                                    WatchGameProcess(newPids); //重新挂监听，支持连续重开
+
+                                    var tw = new TranslateWindow();
+                                    tw.Show();
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine("[MainWindow] 自动重挂失败：" + ex);
+                            }
+                        });
+
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("[MainWindow] 游戏进程退出监听异常：" + ex);
+                }
+            };
         }
 
         /// <summary>

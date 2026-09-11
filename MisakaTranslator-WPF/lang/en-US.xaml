@@ -35,6 +35,7 @@
     <sys:String x:Key="MainWindow_GlobalOCRError_Hint">Global OCR shortcut registration failed!</sys:String>
     <sys:String x:Key="MainWindow_StartError_Hint">Game process not found!</sys:String>
     <sys:String x:Key="MainWindow_TextractorError_Hint">Textractor doesn't exist or failed to start.</sys:String>
+    <sys:String x:Key="MainWindow_GameExitedRehook_Ask">The game has exited. Automatically resume translation when it restarts? (It will re-attach using the saved hook code, waiting up to 5 minutes.)</sys:String>
 
     <sys:String x:Key="SettingsMenu_WinName">Preferences</sys:String>
     <sys:String x:Key="SettingsMenu_About">MisakaTranslator</sys:String>
@@ -283,6 +284,8 @@
     <sys:String x:Key="TranslateWin_Dict_Title">Dictionary queries</sys:String>
     <sys:String x:Key="TranslateWin_DictError_Hint">Query error or no results!</sys:String>
     <sys:String x:Key="TranslateWin_DragBox_Hint">The mouse points to the drag bar to show.</sys:String>
+    <sys:String x:Key="TranslateWin_HookTractorExited">The Textractor process has exited unexpectedly, so hooking is no longer working. Please close this window and restart the game.</sys:String>
+    <sys:String x:Key="TranslateWin_HookSilentWarn">No text received for {0} second(s). The story may not have advanced, the on-screen text may be an image, or the hook may have stopped working. Try re-selecting the hook method.</sys:String>
 
     <sys:String x:Key="TransWinSettingsWin_Title">Translator window settings</sys:String>
     <sys:String x:Key="TransWinSettingsWin_Tab_Window">Window</sys:String>

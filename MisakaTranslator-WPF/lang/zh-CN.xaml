@@ -37,6 +37,7 @@
     <sys:String x:Key="MainWindow_GlobalOCRError_Hint">全局OCR热键注册失败！</sys:String>
     <sys:String x:Key="MainWindow_StartError_Hint">未找到游戏进程！</sys:String>
     <sys:String x:Key="MainWindow_TextractorError_Hint">Textractor不存在或启动失败</sys:String>
+    <sys:String x:Key="MainWindow_GameExitedRehook_Ask">检测到游戏已退出。是否在游戏重新启动后自动恢复翻译？（将按已保存的特殊码自动重新挂接，最长等待 5 分钟）</sys:String>
     
 
     <sys:String x:Key="SettingsMenu_WinName">MisakaTranslator本体设置</sys:String>
@@ -280,6 +281,8 @@
     <sys:String x:Key="TranslateWin_Dict_Title">字典查询结果</sys:String>
     <sys:String x:Key="TranslateWin_DictError_Hint">查询错误或无结果！</sys:String>
     <sys:String x:Key="TranslateWin_DragBox_Hint">鼠标指向窗口边框可更改尺寸！</sys:String>
+    <sys:String x:Key="TranslateWin_HookTractorExited">Textractor 进程已意外退出，Hook 已失效。请关闭翻译窗后重新启动游戏。</sys:String>
+    <sys:String x:Key="TranslateWin_HookSilentWarn">已 {0} 秒未获取到任何文本。可能是剧情未推进、当前画面文字为图片，或 Hook 已失效；可尝试重新选择 Hook 方法。</sys:String>
 
     <sys:String x:Key="TransWinSettingsWin_Title">翻译窗口界面设置</sys:String>
     <sys:String x:Key="TransWinSettingsWin_Tab_Window">窗口</sys:String>
