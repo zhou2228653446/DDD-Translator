@@ -1,3 +1,14 @@
 ﻿// function
 Windows.Win32.System.DataExchange.ChangeClipboardChain
 Windows.Win32.System.DataExchange.SetClipboardViewer
+// 作业对象：进程崩溃时连带终止 Textractor 子进程，避免残留注入
+Windows.Win32.System.JobObjects.CreateJobObject
+Windows.Win32.System.JobObjects.SetInformationJobObject
+Windows.Win32.System.JobObjects.AssignProcessToJobObject
+Windows.Win32.System.JobObjects.TerminateJobObject
+Windows.Win32.Foundation.HANDLE
+Windows.Win32.System.JobObjects.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+Windows.Win32.System.JobObjects.JOBOBJECT_BASIC_LIMIT_INFORMATION
+Windows.Win32.System.JobObjects.JOB_OBJECT_LIMIT
+Windows.Win32.System.JobObjects.JOBOBJECTINFOCLASS
+Windows.Win32.System.Threading.IO_COUNTERS

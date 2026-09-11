@@ -3,6 +3,8 @@
   <PropertyGroup>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWin32>true</UseWin32>
+    <!-- 作业对象结构体需要 sizeof 取大小 -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
 </Project>

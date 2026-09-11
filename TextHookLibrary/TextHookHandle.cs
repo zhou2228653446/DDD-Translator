@@ -7,6 +7,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Reflection;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.System.JobObjects;
 
 namespace TextHookLibrary {
     /// <summary>
@@ -120,6 +123,14 @@ namespace TextHookLibrary {
         /// </summary>
         private volatile bool closing;
 
+        /// <summary>
+        /// Textractor 子进程所属的作业对象句柄（2026-09-11）。
+        /// 配置了 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE —— 本程序一旦退出（含崩溃），
+        /// 子进程会被操作系统连带终止，避免残留的 Textractor 占住游戏注入导致
+        /// 「下次无法 hook 其他游戏」。
+        /// </summary>
+        private IntPtr tractorJob = IntPtr.Zero;
+
         private int GamePID;//能够获取到文本的游戏进程ID
         private Dictionary<Process, bool> PossibleGameProcessList;//与gamePID进程同名的进程列表
         private int HandleMode;//处理的方式 1=已确定的单个进程 2=多个进程寻找能搜到文本的进程 3=剪贴板
@@ -184,6 +195,58 @@ namespace TextHookLibrary {
                 //进程对象未启动或已释放
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 为该子进程建立「随我而死」的作业对象（2026-09-11）。
+        /// 失败不影响主流程（部分受限环境不允许分配作业对象），只是少了兜底。
+        /// </summary>
+        /// <param name="proc">刚启动的 Textractor 进程</param>
+        private void AttachJobObject(Process proc) {
+            if (proc == null)
+                return;
+            try {
+                //若已存在旧作业对象（重复 Init），先释放句柄引用
+                tractorJob = PInvoke.CreateJobObject(null, (string)null);
+                if (tractorJob == IntPtr.Zero)
+                    return;
+
+                var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+
+                unsafe
+                {
+                    uint size = (uint)sizeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION);
+                    bool ok = PInvoke.SetInformationJobObject(
+                        (HANDLE)tractorJob,
+                        JOBOBJECTINFOCLASS.JobObjectExtendedLimitInformation,
+                        &info,
+                        size);
+                    if (!ok)
+                        return;
+                }
+
+                PInvoke.AssignProcessToJobObject((HANDLE)tractorJob, (HANDLE)proc.Handle);
+            }
+            catch (Exception ex) {
+                System.Diagnostics.Debug.WriteLine("[TextHookHandle] 作业对象绑定失败（不影响使用）：" + ex);
+                tractorJob = IntPtr.Zero;
+            }
+        }
+
+        /// <summary>
+        /// 关闭作业对象句柄。若进程仍存活会被连带终止（KILL_ON_JOB_CLOSE）。
+        /// </summary>
+        private void CloseJobObject() {
+            if (tractorJob == IntPtr.Zero)
+                return;
+            try {
+                PInvoke.CloseHandle((HANDLE)tractorJob);
+            }
+            catch (Exception ex) {
+                System.Diagnostics.Debug.WriteLine("[TextHookHandle] 关闭作业对象异常：" + ex);
+            }
+            tractorJob = IntPtr.Zero;
         }
 
         /// <summary>
@@ -260,6 +323,8 @@ namespace TextHookLibrary {
                 inputEncodingField.SetValue(null, Encoding.Default);
 #endif
                 ProcessTextractor.BeginOutputReadLine();
+                //子进程纳入作业对象：本程序（含崩溃）退出时连带终止，防残留注入
+                AttachJobObject(ProcessTextractor);
                 return res;
             }
             catch (System.ComponentModel.Win32Exception)
@@ -350,6 +415,7 @@ namespace TextHookLibrary {
             }
 
             ProcessTextractor = null;
+            CloseJobObject();
         }
 
         /// <summary>
