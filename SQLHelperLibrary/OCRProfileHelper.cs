@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace SQLHelperLibrary
 {
@@ -67,7 +68,7 @@ namespace SQLHelperLibrary
         }
 
         /// <summary>
-        /// 整行覆盖保存（INSERT OR REPLACE）。所有文本值来自固定字典/枚举序列化，无注入面。
+        /// 整行覆盖保存（INSERT OR REPLACE）。2026-09-11 参数化：热键串等文本不再拼接进 SQL。
         /// </summary>
         public static void Save(OCRProfile p)
         {
@@ -76,8 +77,14 @@ namespace SQLHelperLibrary
 
             Sql.ExecuteSql(
                 "INSERT OR REPLACE INTO ocr_profile VALUES(" +
-                $"{p.GameID},{p.BaseW},{p.BaseH},{p.X},{p.Y},{p.W},{p.H}," +
-                $"{(p.IsAllWin ? 1 : 0)},'{p.ImgProc}','{p.Lang}','{p.HotKey}',{p.Delay});");
+                "@gid,@base_w,@base_h,@x,@y,@w,@h,@isallwin,@imgproc,@lang,@hotkey,@delay);",
+                new Dictionary<string, object> {
+                    { "@gid", p.GameID }, { "@base_w", p.BaseW }, { "@base_h", p.BaseH },
+                    { "@x", p.X }, { "@y", p.Y }, { "@w", p.W }, { "@h", p.H },
+                    { "@isallwin", p.IsAllWin },
+                    { "@imgproc", p.ImgProc }, { "@lang", p.Lang }, { "@hotkey", p.HotKey },
+                    { "@delay", p.Delay }
+                });
         }
 
         /// <summary>
@@ -87,7 +94,8 @@ namespace SQLHelperLibrary
         {
             var ls = Sql.ExecuteReader_OneLine(
                 "SELECT base_w,base_h,area_x,area_y,area_w,area_h,isallwin,imgproc,lang,hotkey,delay " +
-                $"FROM ocr_profile WHERE gameid = {gameID};", 11);
+                "FROM ocr_profile WHERE gameid = @gid;", 11,
+                new Dictionary<string, object> { { "@gid", gameID } });
 
             if (ls == null || ls.Count == 0)
                 return null;
@@ -121,6 +129,7 @@ namespace SQLHelperLibrary
         /// 删除档案（删除游戏时级联调用，防孤儿行）。
         /// </summary>
         public static bool Delete(int gameID) =>
-            Sql.ExecuteSql($"DELETE FROM ocr_profile WHERE gameid = {gameID};") != -1;
+            Sql.ExecuteSql("DELETE FROM ocr_profile WHERE gameid = @gid;",
+                new Dictionary<string, object> { { "@gid", gameID } }) != -1;
     }
 }

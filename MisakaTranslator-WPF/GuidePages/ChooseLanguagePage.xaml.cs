@@ -47,13 +47,18 @@ namespace MisakaTranslator_WPF.GuidePages
                 Common.UsingSrcLang = CommonFunction.lstLanguage[_langList[SrcLangCombox.SelectedIndex]];
                 Common.UsingDstLang = CommonFunction.lstLanguage[_langList[DstLangCombox.SelectedIndex]];
 
-                //写数据库信息
+                //写数据库信息（2026-09-11 参数化）
                 if(Common.GameID != -1)
                 {
+                    var langArgs = new Dictionary<string, object> {
+                        { "@gid", Common.GameID },
+                        { "@src", Common.UsingSrcLang },
+                        { "@dst", Common.UsingDstLang }
+                    };
                     GameLibraryHelper.sqlHelper.ExecuteSql(
-                        $"UPDATE game_library SET src_lang = '{Common.UsingSrcLang}' WHERE gameid = {Common.GameID};");
+                        "UPDATE game_library SET src_lang = @src WHERE gameid = @gid;", langArgs);
                     GameLibraryHelper.sqlHelper.ExecuteSql(
-                        $"UPDATE game_library SET dst_lang = '{Common.UsingDstLang}' WHERE gameid = {Common.GameID};");
+                        "UPDATE game_library SET dst_lang = @dst WHERE gameid = @gid;", langArgs);
 
                     //OCR档案整体落库（区域+基准+识别配置+热键一次写入）；Hook流程此字段为null，Save自带保护
                     OCRProfileHelper.Save(Common.PendingOCRProfile);

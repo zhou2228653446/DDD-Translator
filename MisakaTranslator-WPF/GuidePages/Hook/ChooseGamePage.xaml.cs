@@ -66,7 +66,8 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                     Common.GameID = GameLibraryHelper.GetGameID(filepath);
                 }
                 GameLibraryHelper.sqlHelper.ExecuteSql(
-                    $"UPDATE game_library SET isx64 = '{x64GameCheckBox.IsChecked}' WHERE gameid = {Common.GameID};");
+                    "UPDATE game_library SET isx64 = @v WHERE gameid = @gid;",
+                    new Dictionary<string, object> { { "@v", (bool)x64GameCheckBox.IsChecked }, { "@gid", Common.GameID } });
 
 
                 //使用路由事件机制通知窗口来完成下一步操作

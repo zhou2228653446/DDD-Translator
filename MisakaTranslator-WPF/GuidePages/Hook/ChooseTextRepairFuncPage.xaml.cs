@@ -69,26 +69,30 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
 
             Common.UsingRepairFunc = TextRepair.lstRepairFun[lstRepairFun[RepairFuncCombox.SelectedIndex]];
 
-            //写入数据库的去重方法
+            //写入数据库的去重方法（2026-09-11 参数化：正则表达式含引号时旧拼接会破坏 SQL）
             if (Common.GameID != -1)
             {
                 switch (TextRepair.lstRepairFun[lstRepairFun[RepairFuncCombox.SelectedIndex]])
                 {
                     case "RepairFun_RemoveSingleWordRepeat":
                         GameLibraryHelper.sqlHelper.ExecuteSql(
-                            $"UPDATE game_library SET repair_func = '{Common.UsingRepairFunc}',repair_param_a = '{Common.repairSettings.SingleWordRepeatTimes}' WHERE gameid = {Common.GameID};");
+                            "UPDATE game_library SET repair_func = @f, repair_param_a = @a WHERE gameid = @gid;",
+                            new Dictionary<string, object> { { "@f", Common.UsingRepairFunc }, { "@a", Common.repairSettings.SingleWordRepeatTimes }, { "@gid", Common.GameID } });
                         break;
                     case "RepairFun_RemoveSentenceRepeat":
                         GameLibraryHelper.sqlHelper.ExecuteSql(
-                            $"UPDATE game_library SET repair_func = '{Common.UsingRepairFunc}',repair_param_a = '{Common.repairSettings.SentenceRepeatFindCharNum}' WHERE gameid = {Common.GameID};");
+                            "UPDATE game_library SET repair_func = @f, repair_param_a = @a WHERE gameid = @gid;",
+                            new Dictionary<string, object> { { "@f", Common.UsingRepairFunc }, { "@a", Common.repairSettings.SentenceRepeatFindCharNum }, { "@gid", Common.GameID } });
                         break;
                     case "RepairFun_RegexReplace":
                         GameLibraryHelper.sqlHelper.ExecuteSql(
-                            $"UPDATE game_library SET repair_func = '{Common.UsingRepairFunc}',repair_param_a = '{Common.repairSettings.Regex}',repair_param_b = '{Common.repairSettings.Regex_Replace}' WHERE gameid = {Common.GameID};");
+                            "UPDATE game_library SET repair_func = @f, repair_param_a = @a, repair_param_b = @b WHERE gameid = @gid;",
+                            new Dictionary<string, object> { { "@f", Common.UsingRepairFunc }, { "@a", Common.repairSettings.Regex }, { "@b", Common.repairSettings.Regex_Replace }, { "@gid", Common.GameID } });
                         break;
                     default:
                         GameLibraryHelper.sqlHelper.ExecuteSql(
-                            $"UPDATE game_library SET repair_func = '{Common.UsingRepairFunc}' WHERE gameid = {Common.GameID};");
+                            "UPDATE game_library SET repair_func = @f WHERE gameid = @gid;",
+                            new Dictionary<string, object> { { "@f", Common.UsingRepairFunc }, { "@gid", Common.GameID } });
                         break;
                 }
 

@@ -173,7 +173,8 @@ namespace MisakaTranslator_WPF.GuidePages.OCR
                     if (gid > 0)
                     {
                         GameLibraryHelper.sqlHelper.ExecuteSql(
-                            $"UPDATE game_library SET transmode = 2, isx64 = '{isx64}' WHERE gameid = {gid};");
+                            "UPDATE game_library SET transmode = @mode, isx64 = @x64 WHERE gameid = @gid;",
+                            new Dictionary<string, object> { { "@mode", 2 }, { "@x64", isx64 }, { "@gid", gid } });
 
                         Common.PendingOCRProfile = new OCRProfile
                         {

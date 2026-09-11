@@ -101,8 +101,10 @@ namespace SQLHelperLibrary
         /// <returns>返回游戏ID</returns>
         public static int GetGameID(string gamePath)
         {
+            //2026-09-11 参数化：游戏路径含单引号（如 "O'Brien's Game"）时旧拼接直接 SQL 报错
+            var p = new Dictionary<string, object> { { "@path", gamePath } };
             var ls = sqlHelper.ExecuteReader_OneLine(
-                $"SELECT gameid FROM game_library WHERE gamefilepath = '{gamePath}';", 1);
+                "SELECT gameid FROM game_library WHERE gamefilepath = @path;", 1, p);
 
             if (ls == null)
             {
@@ -112,11 +114,14 @@ namespace SQLHelperLibrary
 
             if (ls.Count == 0)
             {
-                var sql =
-                    $"INSERT INTO game_library VALUES(NULL,'{Path.GetFileNameWithoutExtension(gamePath)}','{gamePath}',1,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);";
-                sqlHelper.ExecuteSql(sql);
+                var ins = new Dictionary<string, object> {
+                    { "@name", Path.GetFileNameWithoutExtension(gamePath) },
+                    { "@path", gamePath }
+                };
+                sqlHelper.ExecuteSql(
+                    "INSERT INTO game_library VALUES(NULL,@name,@path,1,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);", ins);
                 ls = sqlHelper.ExecuteReader_OneLine(
-                    $"SELECT gameid FROM game_library WHERE gamefilepath = '{gamePath}';", 1);
+                    "SELECT gameid FROM game_library WHERE gamefilepath = @path;", 1, p);
             }
 
             return int.Parse(ls[0]);
@@ -185,7 +190,9 @@ namespace SQLHelperLibrary
         /// <param name="gameID"></param>
         /// <returns></returns>
         public static GameInfo GetGameInfoByID(int gameID) {
-            var ls = sqlHelper.ExecuteReader_OneLine($"SELECT * FROM game_library WHERE gameid = {gameID};", 13);
+            var ls = sqlHelper.ExecuteReader_OneLine(
+                "SELECT * FROM game_library WHERE gameid = @gid;", 13,
+                new Dictionary<string, object> { { "@gid", gameID } });
 
             if (ls == null)
             {
@@ -224,7 +231,8 @@ namespace SQLHelperLibrary
         /// <param name="gameID"></param>
         /// <returns></returns>
         public static bool DeleteGameByID(int gameID) {
-            var ret = sqlHelper.ExecuteSql($"DELETE FROM game_library WHERE gameid = {gameID};");
+            var ret = sqlHelper.ExecuteSql("DELETE FROM game_library WHERE gameid = @gid;",
+                new Dictionary<string, object> { { "@gid", gameID } });
             OCRProfileHelper.Delete(gameID); // 级联删除OCR档案，防孤儿行
             return ret != -1;
         }
@@ -236,7 +244,9 @@ namespace SQLHelperLibrary
         /// <param name="name"></param>
         /// <returns></returns>
         public static bool UpdateGameNameByID(int gameID, string name) {
-            var ret = sqlHelper.ExecuteSql($"UPDATE game_library SET gamename = '{name}' WHERE gameid = {gameID};");
+            //2026-09-11 参数化：游戏名可由用户编辑，含单引号时旧拼接直接 SQL 报错
+            var ret = sqlHelper.ExecuteSql("UPDATE game_library SET gamename = @name WHERE gameid = @gid;",
+                new Dictionary<string, object> { { "@name", name }, { "@gid", gameID } });
             return ret != -1;
         }
     }
