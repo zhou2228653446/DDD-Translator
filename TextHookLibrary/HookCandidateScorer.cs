@@ -59,16 +59,23 @@ namespace TextHookLibrary {
             double jpRatio = (double)jp / n;
 
             // 维度3：重复字符惩罚（最高频字符的占比，垃圾 Hook 常见单一字符刷屏）
+            // 实测修正（2026-09-11）：单一字符刷满整段时旧公式仍给 6.0 分越过推荐线，
+            // 原因是日文占比×3.0 单项就已过线。重复惩罚必须做成"硬否决"而非加权项：
+            // 非空白字符中最高频占比 ≥ 60% 直接判非正文。
             var freq = new Dictionary<char, int>();
+            int nonWs = 0;
             foreach (char c in s) {
                 if (char.IsWhiteSpace(c))
                     continue;
+                nonWs++;
                 freq.TryGetValue(c, out int cnt);
                 freq[c] = cnt + 1;
             }
-            double maxFreqRatio = 0;
-            if (freq.Count > 0)
-                maxFreqRatio = (double)freq.Values.Max() / n;
+            if (nonWs < 3)
+                return double.NegativeInfinity; //去掉空白后几乎没有内容
+            double maxFreqRatio = (double)freq.Values.Max() / nonWs;
+            if (maxFreqRatio >= 0.6)
+                return double.NegativeInfinity;
 
             // 维度4：长度适度性
             double lengthScore;
@@ -84,6 +91,20 @@ namespace TextHookLibrary {
             else {
                 lengthScore = 0.8;             // 超长（可能内存转储），略微扣分
             }
+
+            // 维度2.5：纯 ASCII 惩罚（控制台输出/方法名/十六进制串的典型形态）。
+            // 注意阈值选择：≥95% ASCII 且假名汉字 <10% 才否决——
+            // 英文正文（ASCII≈98%）也会被否决，这是已知取舍：本软件的目标
+            // 用户场景以日文 galgame 为主，误杀英文正文优于推荐控制台噪声。
+            // 若未来要支持英文游戏，将 asciiRatio 阈值收紧到 0.98+ 并结合词典判定。
+            int ascii = 0;
+            foreach (char c in s) {
+                if (c < 0x80)
+                    ascii++;
+            }
+            double asciiRatio = (double)ascii / n;
+            if (asciiRatio >= 0.95 && jpRatio < 0.10)
+                return double.NegativeInfinity;
 
             return W_PRINTABLE * printableRatio
                  + W_JP * jpRatio
