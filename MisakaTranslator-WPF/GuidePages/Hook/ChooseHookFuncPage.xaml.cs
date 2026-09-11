@@ -29,6 +29,12 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
 
         int sum = 0;
 
+        //P2 智能推荐：已自动预选过最高分候选则不再打扰用户
+        bool autoRecommended = false;
+
+        //P2 智能推荐：当前候选文本快照（用于重算推荐）
+        readonly List<string> candidateTexts = new List<string>();
+
         public ChooseHookFuncPage()
         {
             InitializeComponent();
@@ -44,20 +50,50 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
         public void DataRecvEventHandler(object sender, HookSelectRecvEventArgs e) {
 
             //加一步判断防止卡顿，部分不可能使用的方法刷新速度过快，在几秒之内就能刷新超过100个，这时候就停止对他们的刷新,直接卸载这个方法
-            
+
             Application.Current.Dispatcher.BeginInvoke((Action)(() =>
             {
                 if (e.Index < sum)
                 {
                     lstData[e.Index] = e.Data;
+                    candidateTexts[e.Index] = e.Data?.Data;
                 }
                 else {
                     lstData.Add(e.Data);
+                    candidateTexts.Add(e.Data?.Data);
                     sum++;
+                    //P2 智能推荐：候选数量足够时自动预选最高分项（仅首次，之后由用户主导）
+                    TryAutoRecommend();
                 }
             }), System.Windows.Threading.DispatcherPriority.DataBind);
-            
-            
+
+        }
+
+        /// <summary>
+        /// P2 智能推荐：当累计到 3 个以上候选时，用启发式评分器选出最像游戏文本的
+        /// 一项并自动预选，同时给出提示。仅执行一次，之后完全由用户主导选择。
+        /// </summary>
+        private void TryAutoRecommend() {
+            if (autoRecommended || sum < 3)
+                return;
+            autoRecommended = true;
+
+            //尚未注入任何特殊码时才推荐（hookCodeList 非空说明处于重选/剪贴板等流程）
+            if (Common.textHooker.HookCodeList.Count != 0)
+                return;
+
+            List<int> order = HookCandidateScorer.Rank(candidateTexts);
+            int bestIdx = order.Count > 0 ? order[0] : -1;
+            if (bestIdx < 0 || HookCandidateScorer.Score(candidateTexts[bestIdx]) < 3.0) {
+                //最高分仍不像游戏文本（假名/汉字占比过低），不打扰用户
+                return;
+            }
+
+            if (bestIdx >= 0 && bestIdx < lstData.Count && HookFunListView.SelectedIndex == -1) {
+                HookFunListView.SelectedIndex = bestIdx;
+                HookFunListView.ScrollIntoView(lstData[bestIdx]);
+                HandyControl.Controls.Growl.Info(Application.Current.Resources["ChooseHookFuncPage_AutoRecommendHint"].ToString());
+            }
         }
 
         private void AddHookBtn_Click(object sender, RoutedEventArgs e)
