@@ -383,25 +383,34 @@ namespace MisakaTranslator_WPF
 
         /// <summary>
         /// Hook模式下调用的事件
+        /// 注意：本方法在 Textractor 输出线程上被调用，必须自行吞掉所有异常，
+        /// 否则一次解析/翻译失败会把整个程序带崩（历史上正是此处导致崩溃）。
         /// </summary>
         public void TranslateEventHook(object sender, SolvedDataRecvEventArgs e)
         {
-            //1.得到原句
-            string source = e.Data.Data;
-            if (source == null && e.Data.HookFunc == "Clipboard")
-                return;
-            //2.进行去重
-            string repairedText = TextRepair.RepairFun_Auto(Common.UsingRepairFunc, source);
+            try
+            {
+                //1.得到原句
+                string source = e.Data.Data;
+                if (source == null)
+                    return;
+                //2.进行去重
+                string repairedText = TextRepair.RepairFun_Auto(Common.UsingRepairFunc, source);
 
-            if (!Common.appSettings.EachRowTrans) // 不启用分行翻译
-                if(Common.UsingSrcLang == "en")
-                    repairedText = repairedText.Replace("<br>", " ").Replace("</br>", " ").Replace("\n", " ").Replace("\r", " ").Replace("\t", " ");
-                else
-                    repairedText = repairedText.Replace("<br>", "").Replace("</br>", "").Replace("\n", "").Replace("\r", "").Replace("\t", "");
+                if (!Common.appSettings.EachRowTrans) // 不启用分行翻译
+                    if(Common.UsingSrcLang == "en")
+                        repairedText = repairedText.Replace("<br>", " ").Replace("</br>", " ").Replace("\n", " ").Replace("\r", " ").Replace("\t", " ");
+                    else
+                        repairedText = repairedText.Replace("<br>", "").Replace("</br>", "").Replace("\n", "").Replace("\r", "").Replace("\t", "");
 
-            //去乱码
-            repairedText = repairedText.Replace("_", "").Replace("-", "").Replace("+", "").Replace("&", "");
-            TranslateText(repairedText);
+                //去乱码
+                repairedText = repairedText.Replace("_", "").Replace("-", "").Replace("+", "").Replace("&", "");
+                TranslateText(repairedText);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[TranslateWindow] TranslateEventHook 异常：" + ex);
+            }
         }
 
         /// <summary>
@@ -775,7 +784,20 @@ namespace MisakaTranslator_WPF
             if (Common.textHooker != null)
             {
                 Common.textHooker.Sevent -= TranslateEventHook;
-                Common.textHooker.StopHook();
+                //同步等待 Hook 完全卸载：Textractor 子进程若不退出会残留注入，
+                //导致「关闭后无法 hook 其他游戏」。最多等 3 秒，超时则强制 Kill 兜底。
+                try
+                {
+                    var stopTask = Common.textHooker.StopHook();
+                    if (!stopTask.Wait(3000))
+                    {
+                        try { if (Common.textHooker.ProcessTextractor != null &&
+                                  !Common.textHooker.ProcessTextractor.HasExited)
+                                Common.textHooker.ProcessTextractor.Kill(); }
+                        catch (Exception) { }
+                    }
+                }
+                catch (Exception ex) { Debug.WriteLine("[TranslateWindow] StopHook 异常：" + ex); }
                 Common.textHooker = null;
             }
 

@@ -260,7 +260,7 @@ namespace MisakaTranslator_WPF {
                 HandyControl.Controls.MessageBox.Show(Application.Current.Resources["MainWindow_TextractorError_Hint"].ToString());
                 return;
             }
-            Common.textHooker.HookCodeList.Add(gameInfoList[gid].Hookcode);
+            Common.textHooker.AddHookCode(gameInfoList[gid].Hookcode);
             Common.textHooker.HookCode_Custom = gameInfoList[gid].HookCodeCustom;
 
             if (gameInfoList[gid].IsMultiHook) {
@@ -274,11 +274,57 @@ namespace MisakaTranslator_WPF {
                 //Common.textHooker.DetachUnrelatedHookWhenDataRecv = Convert.ToBoolean(Common.appSettings.AutoDetach);
                 await Common.textHooker.StartHook(Convert.ToBoolean(Common.appSettings.AutoHook));
 
-                await Task.Delay(3000);
-                Common.textHooker.Auto_AddHookToGame();
+                //等待 Textractor 真正开始对本进程产出 hook（不再是固定睡3秒盲等）：
+                //慢机不至于注入失败，快机也不用白等。
+                await WaitForHookReadyAsync(pidList, 5000);
+                await Common.textHooker.Auto_AddHookToGame();
 
                 var tw = new TranslateWindow();
                 tw.Show();
+            }
+        }
+
+        /// <summary>
+        /// 等待 Textractor 报告任意一个目标进程的 hook（通过输出历史判断）。
+        /// 超时未就绪也照常放行（保持原有行为，不阻断用户）。
+        /// </summary>
+        /// <param name="pidList">本次注入的进程列表</param>
+        /// <param name="timeoutMs">最长等待毫秒数</param>
+        private static async Task WaitForHookReadyAsync(List<Process> pidList, int timeoutMs) {
+            var targets = new HashSet<int>();
+            foreach (var p in pidList) {
+                try { targets.Add(p.Id); } catch (InvalidOperationException) { }
+            }
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < timeoutMs) {
+                string[] snapshot;
+                try { snapshot = Common.textHooker.TextractorOutPutHistory.ToArray(); }
+                catch (Exception) { return; }
+
+                for (int i = snapshot.Length - 1; i >= 0; i--) {
+                    string line = snapshot[i];
+                    if (string.IsNullOrEmpty(line))
+                        continue;
+                    int lb = line.IndexOf('[');
+                    int rb = line.IndexOf(']', lb + 1);
+                    if (lb < 0 || rb < 0)
+                        continue;
+                    string[] parts = line.Substring(lb + 1, rb - lb - 1).Split(':');
+                    if (parts.Length < 7)
+                        continue;
+                    //Textractor 的进程ID字段是十六进制；且 Console/Clipboard 行不算 hook 就绪
+                    if (!int.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber,
+                            System.Globalization.CultureInfo.InvariantCulture, out int pid))
+                        continue;
+                    string func = parts[5];
+                    if (func == "Console" || func == "Clipboard" || func == "")
+                        continue;
+                    if (targets.Contains(pid))
+                        return;
+                }
+
+                await Task.Delay(100);
             }
         }
 
@@ -535,8 +581,8 @@ namespace MisakaTranslator_WPF {
             Common.textHooker.AddClipBoardThread();
 
             //剪贴板方式读取的特殊码和misakacode
-            Common.textHooker.HookCodeList.Add("HB0@0");
-            Common.textHooker.MisakaCodeList.Add("【0:-1:-1】");
+            Common.textHooker.AddHookCode("HB0@0");
+            Common.textHooker.AddMisakaCode("【0:-1:-1】");
 
             var ggw = new GameGuideWindow(4);
             ggw.Show();

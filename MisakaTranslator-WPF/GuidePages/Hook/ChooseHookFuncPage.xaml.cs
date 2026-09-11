@@ -65,7 +65,7 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
             InputDrawer.IsOpen = true;
         }
 
-        private void ConfirmBtn_Click(object sender, RoutedEventArgs e)
+        private async void ConfirmBtn_Click(object sender, RoutedEventArgs e)
         {
             if (HookFunListView.SelectedIndex != -1)
             {
@@ -76,15 +76,16 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                 Common.textHooker.HFSevent -= DataRecvEventHandler;
 
                 //先要将需要用到的方法注明，再进行后续卸载操作
-                Common.textHooker.HookCodeList.Add(lstData[HookFunListView.SelectedIndex].HookCode);
-                Common.textHooker.MisakaCodeList.Add(lstData[HookFunListView.SelectedIndex].MisakaHookCode);
+                Common.textHooker.AddHookCode(lstData[HookFunListView.SelectedIndex].HookCode);
+                Common.textHooker.AddMisakaCode(lstData[HookFunListView.SelectedIndex].MisakaHookCode);
 
                 List<string> usedHook = new List<string>();
                 usedHook.Add(hookAdd);
 
                 //用户开启了自动卸载
                 if (Convert.ToBoolean(Common.appSettings.AutoDetach) == true) {
-                    Common.textHooker.DetachUnrelatedHooks(pid, usedHook);
+                    //async Task 不可 fire-and-forget：这里等它完成（内部已串行化，不会死锁）
+                    await Common.textHooker.DetachUnrelatedHooks(pid, usedHook);
                 }
 
                 int sum = 0;
@@ -174,7 +175,9 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
         {
             if (PIDTextBox.Text != "" && HookCodeTextBox.Text != "" && int.TryParse(PIDTextBox.Text, out int pid))
             {
-                Common.textHooker.AttachProcessByHookCode(pid, HookCodeTextBox.Text);
+                Common.textHooker.AttachProcessByHookCode(pid, HookCodeTextBox.Text).ContinueWith(
+                    t => System.Diagnostics.Debug.WriteLine("[ChooseHookFuncPage] 特殊码注入失败：" + t.Exception),
+                    System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
                 LastCustomHookCode = HookCodeTextBox.Text;
                 InputDrawer.IsOpen = false;
                 HandyControl.Controls.Growl.Info(Application.Current.Resources["ChooseHookFuncPage_HookApplyHint"].ToString());

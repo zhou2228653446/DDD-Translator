@@ -31,11 +31,13 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
             HookFunListView.ItemsSource = lstData;
             sum = 0;
             Common.textHooker.HFRSevent += DataRecvEventHandler;
-            Common.textHooker.StartHook(Convert.ToBoolean(Common.appSettings.AutoHook));
+            Common.textHooker.StartHook(Convert.ToBoolean(Common.appSettings.AutoHook)).ContinueWith(
+                t => System.Diagnostics.Debug.WriteLine("[ReChooseHookFuncPage] StartHook 失败：" + t.Exception),
+                System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
             var task_1 = System.Threading.Tasks.Task.Run(async delegate
             {
                 await System.Threading.Tasks.Task.Delay(3000);
-                Common.textHooker.Auto_AddHookToGame();
+                await Common.textHooker.Auto_AddHookToGame();
             });
 
         }
@@ -56,14 +58,14 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
             }));
         }
 
-        private void ConfirmBtn_Click(object sender, RoutedEventArgs e)
+        private async void ConfirmBtn_Click(object sender, RoutedEventArgs e)
         {
             if (HookFunListView.SelectedIndex != -1)
             {
                 //先关闭对本窗口的输出
                 Common.textHooker.HFRSevent -= DataRecvEventHandler;
                 
-                Common.textHooker.MisakaCodeList.Add(lstData[HookFunListView.SelectedIndex].MisakaHookCode);
+                Common.textHooker.AddMisakaCode(lstData[HookFunListView.SelectedIndex].MisakaHookCode);
 
                 //Common.textHooker.DetachUnrelatedHookWhenDataRecv = Convert.ToBoolean(Common.appSettings.AutoDetach);
                 //用户开启了自动卸载
@@ -71,7 +73,7 @@ namespace MisakaTranslator_WPF.GuidePages.Hook
                 {
                     List<string> usedHook = new List<string>();
                     usedHook.Add(lstData[HookFunListView.SelectedIndex].HookAddress);
-                    Common.textHooker.DetachUnrelatedHooks(lstData[HookFunListView.SelectedIndex].GamePID, usedHook);
+                    await Common.textHooker.DetachUnrelatedHooks(lstData[HookFunListView.SelectedIndex].GamePID, usedHook);
                 }
 
 
