@@ -361,3 +361,6 @@ Test/*
 
 # Vscode
 .vscode/
+
+# WorkBuddy AI 工作日志（本地数据，不入仓库）
+.workbuddy/
