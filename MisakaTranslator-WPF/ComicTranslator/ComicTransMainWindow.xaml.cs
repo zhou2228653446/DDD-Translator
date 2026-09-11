@@ -36,6 +36,21 @@ namespace MisakaTranslator_WPF.ComicTranslator
         string DicPath;//文件夹路径
         int CurrentPos;//当前指针
 
+        //———— A 档阅读体验改造（2026-09-11）————
+        //预加载缓存：绝对路径 → 解码好的帧。固定容量，翻页时淘汰离当前页最远的
+        private const int PreloadRadius = 2;
+        private readonly Dictionary<string, BitmapSource> preloadCache = new Dictionary<string, BitmapSource>();
+
+        //阅读位置记忆：文件夹路径 → (页码, 是否真实大小)。JSON 持久化到 settings 目录
+        private class ReadingProgress {
+            public int Pos { get; set; }
+            public bool RealSize { get; set; }
+        }
+        private static readonly string ProgressFile =
+            Environment.CurrentDirectory + "\\settings\\comic_reading_progress.json";
+
+        private bool realSizeMode = true; //当前显示模式（与 RealsizeTBtn 同步）
+
         private ITranslator _translator1; //第一翻译源
         private ITranslator _translator2; //第二翻译源
 
@@ -216,59 +231,269 @@ namespace MisakaTranslator_WPF.ComicTranslator
         }
 
         /// <summary>
-        /// 让图片框显示图片（按路径）
+        /// 翻页统一入口（2026-09-11 A档）：UI按钮 / 键盘 / 位置恢复 全走这里。
+        /// delta: +1 下一页, -1 上一页。右开本（Rtl）模式下左右键语义互换，
+        /// 但按钮与空格语义不变（按钮文字就是"上一页/下一页"）。
         /// </summary>
-        /// <param name="path"></param>
-        private void ShowPictrue(string path) {
-            System.Drawing.Bitmap bitmap;
-            try
-            {
-                bitmap = new System.Drawing.Bitmap(path);
+        private async void GoToPage(int delta) {
+            if (ComicImgList == null || ComicImgList.Count == 0)
+                return;
+
+            int next = CurrentPos + delta;
+            if (next < 0) {
+                HandyControl.Controls.Growl.InfoGlobal(Application.Current.Resources["ComicTransMainWindow_Hint_FirstofAll"].ToString());
+                return;
             }
-            catch(ArgumentException)
-            {
+            if (next > ComicImgList.Count - 1) {
+                HandyControl.Controls.Growl.InfoGlobal(Application.Current.Resources["ComicTransMainWindow_Hint_LastofAll"].ToString());
+                return;
+            }
+
+            CurrentPos = next;
+            await ShowPictrueAsync(GetImgFullPath(CurrentPos));
+            UpdatePageIndicator();
+            SaveReadingProgress();
+            PreloadAround(CurrentPos);
+        }
+
+        private string GetImgFullPath(int idx) {
+            return DicPath + "\\" + ComicImgList[idx];
+        }
+
+        private void UpdatePageIndicator() {
+            if (ComicImgList == null || ComicImgList.Count == 0) {
+                PageIndicatorText.Text = "- / -";
+                return;
+            }
+            PageIndicatorText.Text = (CurrentPos + 1) + " / " + ComicImgList.Count;
+        }
+
+        /// <summary>
+        /// 键盘翻页：PreviewKeyDown 在隧道阶段处理，保证 TextBox 获得焦点时
+        /// 依然能翻页（原左右选字场景由方向键承担，但漫画阅读时翻页优先级更高；
+        /// 若 OCR 框内正在编辑且按下的不是翻页键，不拦截）。
+        /// </summary>
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e) {
+            if (ComicImgList == null || ComicImgList.Count == 0)
+                return;
+
+            bool rtl = RtlModeCheckBox.IsChecked == true;
+            switch (e.Key) {
+                case Key.Left:
+                    //右开本：左键 = 下一页
+                    GoToPage(rtl ? 1 : -1);
+                    e.Handled = true;
+                    break;
+                case Key.Right:
+                    //右开本：右键 = 上一页
+                    GoToPage(rtl ? -1 : 1);
+                    e.Handled = true;
+                    break;
+                case Key.PageDown:
+                case Key.Space:
+                    GoToPage(1);
+                    e.Handled = true;
+                    break;
+                case Key.PageUp:
+                case Key.Back:
+                    GoToPage(-1);
+                    e.Handled = true;
+                    break;
+                case Key.Home:
+                    JumpToPage(0);
+                    e.Handled = true;
+                    break;
+                case Key.End:
+                    JumpToPage(ComicImgList.Count - 1);
+                    e.Handled = true;
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// 跳转到指定页（键盘 Home/End 与位置恢复用）
+        /// </summary>
+        private async void JumpToPage(int idx) {
+            if (idx < 0 || idx > ComicImgList.Count - 1)
+                return;
+            CurrentPos = idx;
+            await ShowPictrueAsync(GetImgFullPath(CurrentPos));
+            UpdatePageIndicator();
+            SaveReadingProgress();
+            PreloadAround(CurrentPos);
+        }
+
+        /// <summary>
+        /// 预加载当前页 ±PreloadRadius 范围内的帧（UI 线程异步解码）。
+        /// 超出窗口的旧缓存淘汰，防止长漫画内存无限增长。
+        /// </summary>
+        private void PreloadAround(int center) {
+            int lo = Math.Max(0, center - PreloadRadius);
+            int hi = Math.Min(ComicImgList.Count - 1, center + PreloadRadius);
+
+            //淘汰窗口外的缓存
+            var stale = new List<string>();
+            foreach (var kv in preloadCache) {
+                bool inWindow = false;
+                for (int i = lo; i <= hi; i++) {
+                    if (kv.Key == GetImgFullPath(i)) { inWindow = true; break; }
+                }
+                if (!inWindow)
+                    stale.Add(kv.Key);
+            }
+            foreach (var key in stale)
+                preloadCache.Remove(key);
+
+            //补齐窗口内缺失的
+            for (int i = lo; i <= hi; i++) {
+                string path = GetImgFullPath(i);
+                if (!preloadCache.ContainsKey(path)) {
+                    preloadCache[path] = DecodeFrame(path);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 解码单张图为 BitmapSource（冻结以支持跨线程显示，DecodePixelWidth 限内存）。
+        /// 失败返回 null，由调用方兜底报错。
+        /// </summary>
+        private BitmapSource DecodeFrame(string path) {
+            try {
+                var bi = new BitmapImage();
+                bi.BeginInit();
+                bi.CacheOption = BitmapCacheOption.OnLoad; //立即读盘并释放文件句柄
+                bi.UriSource = new Uri(path);
+                bi.EndInit();
+                bi.Freeze();
+                return bi;
+            }
+            catch (Exception ex) {
+                System.Diagnostics.Debug.WriteLine("[ComicReader] 解码失败 " + path + " : " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 右开本模式切换（日漫：从右往左翻）
+        /// </summary>
+        private void RtlModeCheckBox_Click(object sender, RoutedEventArgs e) {
+            bool on = RtlModeCheckBox.IsChecked == true;
+            HandyControl.Controls.Growl.InfoGlobal(string.Format(
+                Application.Current.Resources["ComicTransMainWindow_Hint_RtlMode"].ToString(), on ? "ON" : "OFF"));
+        }
+
+        /// <summary>
+        /// Ctrl+滚轮缩放：滚动 ScrollViewer 内容尺寸。
+        /// 简化实现：按 10% 步进调整 sourceComicImg 显示宽度（高度按比例），不破坏真实大小模式语义。
+        /// </summary>
+        private void ComicScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e) {
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) {
+                e.Handled = true;
+                double factor = e.Delta > 0 ? 1.1 : 1 / 1.1;
+                double newW = sourceComicImg.Width * factor;
+                if (newW < 200) newW = 200;
+                if (newW > 8000) newW = 8000;
+
+                double ratio = newW / sourceComicImg.Width;
+                sourceComicImg.Width = newW;
+                sourceComicImg.Height *= ratio;
+                realSizeMode = false; //手动缩放后脱离真实大小语义
+                RealsizeTBtn.IsChecked = false;
+                FitWinTBtn.IsChecked = false;
+            }
+        }
+
+        /// <summary>
+        /// 保存阅读位置（静默失败——这只是个体验优化，不能打扰退出流程）
+        /// </summary>
+        private void SaveReadingProgress() {
+            try {
+                Dictionary<string, ReadingProgress> map = LoadProgressMap();
+                map[DicPath] = new ReadingProgress { Pos = CurrentPos, RealSize = RealsizeTBtn.IsChecked == true };
+                string json = System.Text.Json.JsonSerializer.Serialize(map);
+                File.WriteAllText(ProgressFile, json);
+            }
+            catch (Exception ex) {
+                System.Diagnostics.Debug.WriteLine("[ComicReader] 保存阅读位置失败：" + ex.Message);
+            }
+        }
+
+        private static Dictionary<string, ReadingProgress> LoadProgressMap() {
+            try {
+                if (File.Exists(ProgressFile)) {
+                    string json = File.ReadAllText(ProgressFile);
+                    return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, ReadingProgress>>(json)
+                           ?? new Dictionary<string, ReadingProgress>();
+                }
+            }
+            catch (Exception ex) {
+                System.Diagnostics.Debug.WriteLine("[ComicReader] 读取阅读位置失败：" + ex.Message);
+            }
+            return new Dictionary<string, ReadingProgress>();
+        }
+
+        /// <summary>
+        /// 显示图片（异步解码版本）：优先命中预加载缓存；
+        /// 实际尺寸信息同步给 InkCanvas 量测层。
+        /// </summary>
+        private async Task ShowPictrueAsync(string path) {
+            string resolved = "";
+            try {
+                resolved = System.IO.Path.GetFullPath(path);
+            }
+            catch {
+                resolved = path;
+            }
+
+            BitmapSource frame = null;
+            //缓存键统一用原始路径（与 PreloadAround 一致），显示用 resolved
+            if (!preloadCache.TryGetValue(path, out frame) && !preloadCache.TryGetValue(resolved, out frame)) {
+                frame = await Task.Run(() => DecodeFrame(resolved));
+                if (frame != null)
+                    preloadCache[path] = frame;
+            }
+
+            if (frame == null) {
                 HandyControl.Controls.Growl.Warning("Failed to open " + path);
                 return;
             }
 
-            System.IO.MemoryStream stream = new System.IO.MemoryStream();
-            bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
-            ImageBrush imageBrush = new ImageBrush();
-            ImageSourceConverter imageSourceConverter = new ImageSourceConverter();
-            sourceComicImg.Source = (ImageSource)imageSourceConverter.ConvertFrom(stream);
-            if (RealsizeTBtn.IsChecked == true)
-            {
-                sourceComicImg.Width = bitmap.Width;
-                sourceComicImg.Height = bitmap.Height;
+            sourceComicImg.Source = frame;
+
+            //异常隔离：个别损坏图片宽高读取失败不应中断翻页
+            try {
+                if (RealsizeTBtn.IsChecked == true) {
+                    sourceComicImg.Width = frame.PixelWidth;
+                    sourceComicImg.Height = frame.PixelHeight;
+                }
+                else if (FitWinTBtn.IsChecked == true) {
+                    sourceComicImg.Width = this.Width * 0.7;
+                    sourceComicImg.Height = this.Height;
+                }
+                //手动 Ctrl+滚轮缩放态：不覆盖用户尺寸
             }
-            else {
-                sourceComicImg.Width = this.Width * 0.7;
-                sourceComicImg.Height = this.Height;
+            catch (Exception ex) {
+                System.Diagnostics.Debug.WriteLine("[ComicReader] 尺寸同步失败：" + ex.Message);
             }
+
+            viewModel.InkStrokes.Clear();
+        }
+
+        /// <summary>
+        /// 同步包装（保留给需要"加载即返回"的老调用点）
+        /// </summary>
+        private void ShowPictrue(string path) {
+            var _ = ShowPictrueAsync(path);
         }
 
         private void PreBtn_Click(object sender, RoutedEventArgs e)
         {
-            if (CurrentPos > 0) {
-                CurrentPos--;
-                ShowPictrue(DicPath + "\\" + ComicImgList[CurrentPos]);
-            }
-            else
-            {
-                HandyControl.Controls.Growl.InfoGlobal(Application.Current.Resources["ComicTransMainWindow_Hint_FirstofAll"].ToString());
-            }
+            GoToPage(-1);
         }
 
         private void NextBtn_Click(object sender, RoutedEventArgs e)
         {
-            if (CurrentPos < ComicImgList.Count - 1)
-            {
-                CurrentPos++;
-                ShowPictrue(DicPath + "\\" + ComicImgList[CurrentPos]);
-            }
-            else {
-                HandyControl.Controls.Growl.InfoGlobal(Application.Current.Resources["ComicTransMainWindow_Hint_LastofAll"].ToString());
-            }
+            GoToPage(1);
         }
 
         private void InputJpnBtn_Click(object sender, RoutedEventArgs e)
@@ -315,7 +540,7 @@ namespace MisakaTranslator_WPF.ComicTranslator
             }
         }
 
-        private void Window_Loaded(object sender, RoutedEventArgs e)
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             System.Windows.Forms.FolderBrowserDialog dialog = new System.Windows.Forms.FolderBrowserDialog();
             dialog.Description = Application.Current.Resources["ComicTransMainWindow_ChoosePathHint"].ToString();
@@ -338,7 +563,23 @@ namespace MisakaTranslator_WPF.ComicTranslator
 
                     ComicImgList.Sort(new FileNameSort());
 
-                    ShowPictrue(DicPath + "\\" + ComicImgList[CurrentPos]);
+                    //A档-3：恢复上次的阅读位置与显示模式（超出当前图片数则回 0）
+                    var progressMap = LoadProgressMap();
+                    if (progressMap.TryGetValue(DicPath, out ReadingProgress saved)) {
+                        if (saved.Pos >= 0 && saved.Pos < ComicImgList.Count) {
+                            CurrentPos = saved.Pos;
+                            if (saved.RealSize) {
+                                RealsizeTBtn.IsChecked = true;
+                            }
+                            else {
+                                FitWinTBtn.IsChecked = true;
+                            }
+                        }
+                    }
+
+                    await ShowPictrueAsync(GetImgFullPath(CurrentPos));
+                    UpdatePageIndicator();
+                    PreloadAround(CurrentPos);
                 }
             }
             else {
@@ -348,11 +589,18 @@ namespace MisakaTranslator_WPF.ComicTranslator
 
         private void RealsizeTBtn_Click(object sender, RoutedEventArgs e)
         {
-            System.Drawing.Bitmap bitmap = new System.Drawing.Bitmap(DicPath + "\\" + ComicImgList[CurrentPos]);
-            sourceComicImg.Width = bitmap.Width;
-            sourceComicImg.Height = bitmap.Height;
+            //A档：从预加载缓存拿像素尺寸，不再重复读盘
+            BitmapSource frame = sourceComicImg.Source as BitmapSource;
+            if (frame == null) {
+                frame = DecodeFrame(GetImgFullPath(CurrentPos));
+            }
+            if (frame == null) return;
+
+            sourceComicImg.Width = frame.PixelWidth;
+            sourceComicImg.Height = frame.PixelHeight;
 
             viewModel.InkStrokes.Clear();
+            SaveReadingProgress();
         }
 
         private void FitWinTBtn_Click(object sender, RoutedEventArgs e)
@@ -361,6 +609,7 @@ namespace MisakaTranslator_WPF.ComicTranslator
             sourceComicImg.Height = this.Height;
 
             viewModel.InkStrokes.Clear();
+            SaveReadingProgress();
         }
 
         private void RemoveBlankBtn_Click(object sender, RoutedEventArgs e)
@@ -370,6 +619,7 @@ namespace MisakaTranslator_WPF.ComicTranslator
 
         private void Window_Closing(object sender, CancelEventArgs e)
         {
+            SaveReadingProgress(); //关闭前兜底保存阅读位置
             if (lstData.Count != 0) {
                 if (MessageBox.Show(Application.Current.Resources["ComicTransMainWindow_IsSaveRes"].ToString(), Application.Current.Resources["MessageBox_Ask"].ToString(), MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 {

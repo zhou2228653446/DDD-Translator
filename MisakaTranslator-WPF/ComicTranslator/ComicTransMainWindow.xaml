@@ -7,17 +7,19 @@
         xmlns:local="clr-namespace:MisakaTranslator_WPF.ComicTranslator"
         mc:Ignorable="d"
         Title="{StaticResource MainWindow_Tip_ComicTrans}" Height="800" Width="1000"
-        Loaded="Window_Loaded" Closing="Window_Closing">
+        Loaded="Window_Loaded" Closing="Window_Closing"
+        PreviewKeyDown="Window_PreviewKeyDown">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="7*"></ColumnDefinition>
             <ColumnDefinition Width="3*"></ColumnDefinition>
         </Grid.ColumnDefinitions>
 
-        <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" >
+        <ScrollViewer Name="ComicScrollViewer" Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                      PreviewMouseWheel="ComicScrollViewer_PreviewMouseWheel">
             <Grid>
                 <Image Name="sourceComicImg"></Image>
-                <InkCanvas Name="inkCanvasMeasure" EditingMode="None" Background="Transparent" Strokes="{Binding InkStrokes, Mode=TwoWay}" HorizontalAlignment="Center" 
+                <InkCanvas Name="inkCanvasMeasure" EditingMode="None" Background="Transparent" Strokes="{Binding InkStrokes, Mode=TwoWay}" HorizontalAlignment="Center"
                    Width="{Binding ElementName=sourceComicImg, Path=ActualWidth}" Height="{Binding ElementName=sourceComicImg, Path=ActualHeight}"
                    MouseDown="InkCanvasMeasure_MouseDown" MouseMove="InkCanvasMeasure_MouseMove">
                 </InkCanvas>
@@ -25,6 +27,15 @@
         </ScrollViewer>
 
         <StackPanel Margin="10" Grid.Column="1">
+
+            <Grid Margin="0,0,0,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Name="PageIndicatorText" Text="- / -" FontSize="14" VerticalAlignment="Center" Foreground="#666666"/>
+                <CheckBox Grid.Column="1" Name="RtlModeCheckBox" Content="{StaticResource ComicTransMainWindow_Check_Rtl}" Click="RtlModeCheckBox_Click" VerticalAlignment="Center"/>
+            </Grid>
 
             <ListView Name="TransResListView" Background="White" SelectionMode="Single" Height="250">
                 <ListView.View>

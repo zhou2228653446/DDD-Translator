@@ -408,4 +408,6 @@
     <sys:String x:Key="ImageProcWindow_InkBar">橡皮范围粗细</sys:String>
     <sys:String x:Key="ImageProcWindow_WinName">OCR图片预处理</sys:String>
     <sys:String x:Key="ComicTransMainWindow_IsSaveRes">是否保存本次翻译结果?</sys:String>
+    <sys:String x:Key="ComicTransMainWindow_Check_Rtl">右开本(日漫)</sys:String>
+    <sys:String x:Key="ComicTransMainWindow_Hint_RtlMode">右开本模式: {0} (ON时左方向键=下一页)</sys:String>
 </ResourceDictionary>
