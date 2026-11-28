@@ -43,6 +43,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzer" />
     <PackageReference Include="TesseractOCR" Aliases="Tesseract" />
+    <PackageReference Include="ZXing.Net" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -57,5 +58,111 @@
       <TargetPlatformVersion>$(TargetPlatformVersion)</TargetPlatformVersion>
     </TargetDeviceFamily>
   </ItemGroup>
+
+  <!-- ===== Release 单文件内嵌打包（保留 net472，约 14MB 独立 .exe） ===== -->
+  <UsingTask TaskName="PrepareSingleExeEmbedResources" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <StagingDir ParameterType="System.String" Required="true" />
+      <EmbeddedItems ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Using Namespace="Microsoft.Build.Framework" />
+      <Using Namespace="Microsoft.Build.Utilities" />
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+          var outputs = new List<ITaskItem>();
+          var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+          Directory.CreateDirectory(StagingDir);
+
+          foreach (var item in Files)
+          {
+              string src = item.ItemSpec;
+              if (string.IsNullOrEmpty(src) || !File.Exists(src)) continue;
+
+              string ext = Path.GetExtension(src);
+              string fileName = Path.GetFileName(src);
+              string fileStem = Path.GetFileNameWithoutExtension(src);
+              string subDir = (item.GetMetadata("DestinationSubDirectory") ?? "").Replace('/', '\\');
+              string fullNorm = src.Replace('/', '\\');
+
+              string logicalName = null;
+              if (string.Equals(fileName, "KeyboardMouseMonitor.exe", StringComparison.OrdinalIgnoreCase))
+              {
+                  logicalName = "DDD.Embedded.Tool.KeyboardMouseMonitor.exe.gz";
+              }
+              else if (string.Equals(ext, ".dll", StringComparison.OrdinalIgnoreCase))
+              {
+                  if (subDir.IndexOf("x64", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                      fullNorm.IndexOf("\\x64\\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                      fullNorm.IndexOf("\\win-x64\\", StringComparison.OrdinalIgnoreCase) >= 0)
+                  {
+                      logicalName = "DDD.Embedded.Native.x64." + fileName + ".gz";
+                  }
+                  else if (subDir.IndexOf("x86", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           fullNorm.IndexOf("\\x86\\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                           fullNorm.IndexOf("\\win-x86\\", StringComparison.OrdinalIgnoreCase) >= 0)
+                  {
+                      logicalName = "DDD.Embedded.Native.x86." + fileName + ".gz";
+                  }
+                  else if (string.IsNullOrEmpty(subDir))
+                  {
+                      logicalName = "DDD.Embedded.Dll." + fileStem + ".gz";
+                  }
+              }
+
+              if (logicalName == null || !seen.Add(logicalName)) continue;
+
+              string gzPath = Path.Combine(StagingDir, logicalName);
+              bool needCompress = !File.Exists(gzPath) || File.GetLastWriteTimeUtc(src) > File.GetLastWriteTimeUtc(gzPath);
+              if (needCompress)
+              {
+                  byte[] raw = File.ReadAllBytes(src);
+                  using (var fs = File.Create(gzPath))
+                  using (var gz = new GZipStream(fs, CompressionLevel.Optimal))
+                  {
+                      gz.Write(raw, 0, raw.Length);
+                  }
+              }
+
+              var outItem = new TaskItem(gzPath);
+              outItem.SetMetadata("LogicalName", logicalName);
+              outputs.Add(outItem);
+          }
+
+          EmbeddedItems = outputs.ToArray();
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="EmbedSingleFileDependencies"
+          AfterTargets="ResolveAssemblyReferences"
+          BeforeTargets="PrepareResourceNames"
+          Condition="'$(Configuration)' == 'Release' and '$(TargetFramework)' == 'net472'">
+    <ItemGroup>
+      <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\OCRLibrary\bin\$(Configuration)\$(TargetFramework)\x64\*.dll" />
+      <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\OCRLibrary\bin\$(Configuration)\$(TargetFramework)\x86\*.dll" />
+      <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\SQLHelperLibrary\bin\$(Configuration)\$(TargetFramework)\runtimes\win-x64\native\*.dll" />
+      <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\SQLHelperLibrary\bin\$(Configuration)\$(TargetFramework)\runtimes\win-x86\native\*.dll" />
+    </ItemGroup>
+    <PrepareSingleExeEmbedResources Files="@(ReferenceCopyLocalPaths);@(_SingleExeNativeInputs)"
+                                    StagingDir="$(IntermediateOutputPath)single_embed">
+      <Output TaskParameter="EmbeddedItems" ItemName="_SingleExeEmbeddedResources" />
+    </PrepareSingleExeEmbedResources>
+    <ItemGroup>
+      <EmbeddedResource Include="@(_SingleExeEmbeddedResources)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PublishSingleExeOutput" AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Release' and '$(TargetFramework)' == 'net472'">
+    <MakeDir Directories="$(TargetDir)publish" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(TargetDir)publish\DDD截图·翻译助手.exe" OverwriteReadOnlyFiles="true" />
+  </Target>
 
 </Project>

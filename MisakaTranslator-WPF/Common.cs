@@ -7,8 +7,10 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using KeyboardMouseHookLibrary;
 using OCRLibrary;
@@ -107,30 +109,117 @@ namespace MisakaTranslator_WPF
             TextRepair.regexReplacement = repairSettings.Regex_Replace;
         }
 
+        private static bool ShouldIgnoreGlobalHotkey()
+            => SnipCaptureHelper.IsForegroundProcessIgnored(appSettings?.SnipIgnoreProcesses);
+
         /// <summary>
-        /// 全局OCR
+        /// 全局OCR（多屏框选并直接翻译）
         /// </summary>
         public static void GlobalOCR()
         {
-            BitmapImage img = ImageProcFunc.ImageToBitmapImage(ScreenCapture.GetAllWindow());
-            ScreenCaptureWindow scw = new ScreenCaptureWindow(img, 2);
-            scw.Width = img.Width;
-            scw.Height = img.Height;
-            scw.Left = 0;
-            scw.Top = 0;
-            scw.Show();
+            if (ShouldIgnoreGlobalHotkey()) return;
+            SnipOverlayWindow.Launch(SnipOverlayMode.OcrTranslate);
         }
 
-        static double scale;
         /// <summary>
-        /// 获取DPI缩放倍数
+        /// 多屏截图（支持贴图 / 复制 / 保存 / OCR翻译）
+        /// </summary>
+        public static void StartSnip()
+        {
+            if (ShouldIgnoreGlobalHotkey()) return;
+            SnipOverlayWindow.Launch(SnipOverlayMode.Snip);
+        }
+
+        /// <summary>
+        /// 划词 / 剪贴板快捷翻译
+        /// </summary>
+        public static async Task TranslateSelectionAsync()
+        {
+            if (ShouldIgnoreGlobalHotkey()) return;
+            var (text, _) = await SelectionHelper.TryCaptureSelectedTextAsync();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                GlobalOCRWindow.ShowAtCursor(text!);
+            }
+            else
+            {
+                HandyControl.Controls.Growl.InfoGlobal("未获取到选中文本或剪贴板文本");
+            }
+        }
+
+        /// <summary>
+        /// 从剪贴板贴图（支持图片或文本）
+        /// </summary>
+        public static void PinFromClipboard()
+        {
+            if (ShouldIgnoreGlobalHotkey()) return;
+            Windows.Win32.PInvoke.GetCursorPos(out System.Drawing.Point cursor);
+            double scale = GetDpiScaleAtPhysicalPoint(cursor.X, cursor.Y);
+
+            if (System.Windows.Clipboard.ContainsImage())
+            {
+                var src = System.Windows.Clipboard.GetImage();
+                if (src == null) return;
+
+                using var ms = new MemoryStream();
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(src));
+                encoder.Save(ms);
+                ms.Position = 0;
+                var bmp = new Bitmap(ms);
+
+                var pin = PinWindow.FromPhysicalBounds(bmp, cursor.X, cursor.Y, bmp.Width, bmp.Height);
+                pin.Show();
+            }
+            else if (System.Windows.Clipboard.ContainsText())
+            {
+                string text = System.Windows.Clipboard.GetText();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    var pin = new PinWindow(text, cursor.X / scale, cursor.Y / scale);
+                    pin.Show();
+                }
+            }
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromPoint(System.Drawing.Point pt, uint dwFlags);
+
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+        /// <summary>
+        /// 获取指定物理坐标所在显示器的 DPI 缩放倍数
+        /// </summary>
+        public static double GetDpiScaleAtPhysicalPoint(int physicalX, int physicalY)
+        {
+            try
+            {
+                IntPtr hMon = MonitorFromPoint(new System.Drawing.Point(physicalX, physicalY), 2);
+                if (hMon != IntPtr.Zero && GetDpiForMonitor(hMon, 0, out uint dpiX, out _) == 0 && dpiX > 0)
+                    return dpiX / 96.0;
+            }
+            catch
+            {
+                // Win7 fallback
+            }
+            return GetScale();
+        }
+
+        /// <summary>
+        /// 获取当前主窗口所在显示器的 DPI 缩放倍数
         /// </summary>
         /// <returns>DPI缩放倍数</returns>
         public static double GetScale()
         {
-            if (scale == 0)
-                scale = Graphics.FromHwnd(new WindowInteropHelper(mainWin).Handle).DpiX / 96;
-            return scale;
+            if (mainWin != null)
+            {
+                var src = PresentationSource.FromVisual(mainWin);
+                if (src?.CompositionTarget != null)
+                    return src.CompositionTarget.TransformToDevice.M11;
+            }
+            using var g = Graphics.FromHwnd(IntPtr.Zero);
+            return g.DpiX / 96.0;
         }
 
         /// <summary>

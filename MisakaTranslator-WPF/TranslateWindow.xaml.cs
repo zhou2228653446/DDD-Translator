@@ -277,6 +277,10 @@ namespace MisakaTranslator_WPF
                     AzureOpenAITranslator azureOpenAI = new AzureOpenAITranslator();
                     azureOpenAI.TranslatorInit(Common.appSettings.AzureOpenAIApiKey, Common.appSettings.AzureOpenAIApiUrl);
                     return azureOpenAI;
+                case nameof(LlmTranslator):
+                    LlmTranslator llm = new LlmTranslator();
+                    llm.TranslatorInit();
+                    return llm;
                 case "ArtificialTranslator":
                     ArtificialTranslator at = new ArtificialTranslator();
                     at.TranslatorInit(Common.appSettings.ArtificialPatchPath);

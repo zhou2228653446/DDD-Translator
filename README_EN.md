@@ -1,18 +1,11 @@
-![MisakaTranslator](https://github.com/hanmin0822/MisakaTranslator/blob/master/MisakaTranslator/Resources/Background.jpg)
-
 <h1 align="center">
-  MisakaTranslator
-  <br>
+  DDD Translator (DDD截图·翻译助手)
 </h1>
 
 <p align="center">
-  <b>Galgame's Multilingual Real-time Machine Translation Tool</b>
+  <b>All-in-One Windows Screenshot, Pinning, Annotation, OCR Image Backfill, LLM & Real-time Translation Utility</b>
   <br>
-  <b>Open Source | High Efficiency | Easy To Use</b>
-  <br>
-  <img src="https://github.com/hanmin0822/MisakaTranslator/workflows/CI/badge.svg" alt="CI">
-  <br>
-  <br>
+  <b>Single-File Portable (~14.5 MB) | .NET Framework 4.7.2 | GPL-3.0</b>
 </p>
 
 <p align="center">
@@ -20,89 +13,49 @@
   <a href="/README_EN.md">English</a>
 </p>
 
-~~MisakaTranslator's name comes from the animation "toaru Kagaku no railgun", The author hopes that this software can connect to 'MisakaNetwork' and obtain powerful functions~~
+> Deeply refactored and extended from [hanmin0822/MisakaTranslator](https://github.com/hanmin0822/MisakaTranslator) (upstream archived, GPL-3.0), evolving into a lightweight desktop utility combining pro-grade screen capture/pinning with OCR image backfill and LLM/multi-engine translation.
 
+---
 
-## Software Functions
+## Key Features
 
-* Good Compatibility: Support `hook + OCR` to extract game text, which can adapt to most games
-* Offline: Support full offline work
-* Extensible Text Repair: Provide multiple repair methods for repeated text extracted by hook
-* Online API: Provide a variety of online APIs
-* Higher OCR Accuracy: Support image preprocessing before submitting OCR
-* Dictionaries: Support Mecab and search in dictionaries
-* Translation Optimization System: Improve the quality of translation, this system is being continuously improved
-* High Efficiency: High program efficiency
-* Easy To Use: Friendly UI, easy to use
-* More features are being made
+### 1. Pro Screenshot, Annotation & Color Picker
+* **Window & UI Hierarchy Snapping**: Automatically detects desktop windows and UI automation bounds; scroll wheel switches container depth.
+* **Complete Annotation Suite**: Rectangle, Ellipse, Arrow, Freehand Pen, Highlighter, Mosaic, Gaussian Blur, Text, and Step Counter with Undo/Redo, secondary selection/moving/restyling, `Ctrl+Drag` duplication, and `Delete`.
+* **Precision Capture Controls**: True-alpha rounded-corner capture, snip selection history replay (`,` / `.` or `<` / `>`), aspect ratio lock (`A` to cycle Free / `1:1` / `16:9` / `4:3`, or hold `Shift`), manual pixel W×H input (`F2` or click size badge), and instant/3s-delayed in-place refresh (`F5` / `Ctrl+F5`).
+* **Pixel Magnifier & Barcode Decoding**: Live pixel color picker and automatic QR/barcode decoding via `ZXing.Net`.
+* **Workflow Friendly**: Real-transparent PNG & `FileDrop` clipboard export (`Ctrl+Alt+C`), plus foreground process ignore list for fullscreen apps/games.
 
-## Help Author
+### 2. Sticky Pins & Multi-Pin Synergy
+* **PinWindow**: Free zoom, opacity control, in-pin cropping, thumbnail collapse (`M`), and `White` / `Transparent` / `Checker` / `Dark` canvas backgrounds.
+* **Group Coordination**: `Ctrl+Click` multi-select, `Ctrl+A` select all, synchronized multi-pin dragging, batch align left/top, distribute horizontally, tile in grid, batch opacity/close, and `H` Solo mode with lossless restore.
 
-If you are interested in this project and want to provide any help, please contact the author.
+### 3. OCR, In-Image Backfill & Comic Mode
+* **Multiple OCR Backends**: Built-in **Windows OCR**, optional offline **TesseractOCR**, and online OCR providers preserving block geometry, alignment, and font sizing.
+* **Smart Translation Backfill**: Samples local background colors and adapts typography/alignment to seamlessly render translated text back onto screenshots.
+* **Comic Reader Enhancements**: Keyboard navigation, right-to-left binding mode, `Ctrl+Wheel` zoom, page indicator, preloading cache, and reading progress memory.
 
-The author's contact information is below.
+### 4. LLM & Multi-Engine Translation + Game Hook
+* **LLM Providers**: Supports OpenAI-compatible and Anthropic APIs with profile management, streaming responses, and model catalog presets.
+* **Legacy Engines & Game Hook**: Retains classic online/offline translators, MeCab dictionary lookup, Textractor text hooking, parameterized SQLite game library, Python text repair plugins, and TTS.
 
-## Other Open Source Projects Used In This Project
+### 5. Single-File Portable Distribution
+* Bundles managed assemblies, architecture-specific native DLLs, and `KeyboardMouseMonitor.exe` as compressed embedded resources ([EmbeddedRuntimeLoader.cs](MisakaTranslator-WPF/EmbeddedRuntimeLoader.cs)), producing a standalone ~14.5 MB `DDD截图·翻译助手.exe` targeting Windows 10/11 with `.NET Framework 4.7.2+`.
 
-* [~~IgnaceMaes/MaterialSkin~~](https://github.com/IgnaceMaes/MaterialSkin) 
-* [~~MaterialSkin's fork~~](https://gitee.com/victorzhao/MaterialSkin)
-* [~~kwwwvagaa/NetWinformControl~~](https://github.com/kwwwvagaa/NetWinformControl)
-* [Artikash/Textractor](https://github.com/Artikash/Textractor)
-* [JamesNK/Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json)
-* [Config.Net](https://github.com/aloneguid/config)
-* [charlesw/tesseract](https://github.com/charlesw/tesseract/)
-* [tesseract-ocr/tesseract](https://github.com/tesseract-ocr/tesseract)
-* [kekyo/MeCab.DotNet](https://github.com/kekyo/MeCab.DotNet)
-* [HandyOrg/HandyControl](https://github.com/HandyOrg/HandyControl)
-* [lgztx96/texthost](https://github.com/lgztx96/texthost)
+---
 
-## Important References Used In The Development Of The Project
+## Build from Source
 
-* [C# calls various translation APIs and extract text using textractor](https://www.lgztx.com/) 
-* [C# image processing](https://blog.csdn.net/chaoguodong/article/details/7877312)
-* [C# uses the global keyboard and mouse hook](https://www.cnblogs.com/CJSTONE/p/4961865.html)
+```powershell
+dotnet build MisakaTranslator-WPF/MisakaTranslator-WPF.csproj -c Release -f net472
+```
 
-## Contact Author
+Output single-file binary: `MisakaTranslator-WPF/bin/Release/net472/publish/DDD截图·翻译助手.exe`.
 
-E-Mail/QQ:512240272@qq.com
+For optional offline Tesseract OCR or custom Python repair scripts, place `tessdata/` and/or `textRepairPlugins/` next to the `.exe`.
 
-## Collaborator
+---
 
-* [unlsycn](https://github.com/HumphreyDotSln) 
-* [tpxxn](https://github.com/tpxxn)
+## Credits & License
 
-## MisakaProject
-
-MisakaProject is a collection of all projects developed based on MisakaTranslator or its auxiliary functions.
-
-If you are interested in adding your own projects of related types to MisakaProject, please contact the author.
-
-* [jsc723/MisakaPatcher](https://github.com/jsc723/MisakaPatcher)
-
-MisakaPatcher added support for plug-in Chinese patch, so this tool is more suitable for players who like manual translation, and also provides another way for Chinese personnel who have difficulty unpacking packets to release Chinese patch.
-
-* [hanmin0822/MisakaHookFinder](https://github.com/hanmin0822/MisakaHookFinder)
-
-MisakaHookFinder is suitable for some games where the translator can not be used to directly get the text hook method. Users can search for the hook special code by themselves or directly use it to get the source text. At the same time, it also supports the clipboard to output the original text.
-
-## Project Team Members
-
-* Character&Paintist-[百川行](https://www.pixiv.net/users/17591894)
-* Paintist-[洛奚](https://www.pixiv.net/users/13495987)
-* Web-[Disviel](https://github.com/Disviel)
-
-## List Of Contributors
-
-Thanks to all the people who have helped in the development of this project!
-
-* Provide English translation of software-[Words](https://github.com/CPCer)
-* Provide a lot of development help to the author-[lgztx96](https://github.com/lgztx96)
-* [Click here to view the list of contributors](https://github.com/hanmin0822/MisakaTranslator/blob/master/THANKLIST.MD)
-
-## Other Notes
-
-Before 2.0 beta 3, MisakaTranslator need to call the CLI version of Textractor to read the output, but the original console output may cause the software to be unable to read. The changes to the CLI version are as follows. Please compile and use it by yourself.
-
-* [hanmin0822/Textractor](https://github.com/hanmin0822/Textractor)
-
-In the process of software development, some network materials are used. If your rights and interests are infringed, please contact the author to delete. Thank you!
+Licensed under **GPL-3.0**, built upon [hanmin0822/MisakaTranslator](https://github.com/hanmin0822/MisakaTranslator) and open-source libraries including `HandyControl`, `ZXing.Net`, `Config.Net`, `Textractor`, `tesseract`, and `MeCab.DotNet`.

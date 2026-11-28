@@ -36,6 +36,7 @@ namespace MisakaTranslator_WPF.SettingsPages
             }
 
             GrowlEnabledCheckBox.IsChecked = Common.appSettings.GrowlEnabled;
+            SilentTrayStartCheckBox.IsChecked = Common.appSettings.SilentTrayStart;
         }
 
         private void RadioButtonBase_OnClick(object sender, RoutedEventArgs e)
@@ -55,6 +56,11 @@ namespace MisakaTranslator_WPF.SettingsPages
         private void GrowlEnabledCheckBox_Click(object sender, RoutedEventArgs e)
         {
             Common.appSettings.GrowlEnabled = GrowlEnabledCheckBox.IsChecked.Value;
+        }
+
+        private void SilentTrayStartCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            Common.appSettings.SilentTrayStart = SilentTrayStartCheckBox.IsChecked == true;
         }
     }
 }

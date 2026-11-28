@@ -1,0 +1,365 @@
+<Window x:Class="MisakaTranslator_WPF.SetupWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="配置引导助手 · DDD截图·翻译助手"
+        Width="820"
+        Height="640"
+        MinWidth="760"
+        MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppCanvasBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 顶部欢迎与步骤条 -->
+        <Border Grid.Row="0" Background="{StaticResource HeroBannerBrush}" BorderBrush="#E5E8F7" BorderThickness="0,0,0,1" Padding="24,16">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="10" BorderBrush="#D6DCF5" BorderThickness="1" Margin="0,0,11,0">
+                            <Border.Background>
+                                <ImageBrush ImageSource="pack://application:,,,/MisakaTranslator-WPF;component/logo.ico" Stretch="UniformToFill"/>
+                            </Border.Background>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="一条龙配置引导助手" FontSize="17" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                            <TextBlock Text="跟着 4 个步骤填好大模型、OCR 和热键，几分钟就能顺畅开用" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Button Content="暂不设置（跳过）" Style="{StaticResource SoftPillButton}" Background="White"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Padding="12,5" FontSize="11.5" Click="SkipBtn_Click"/>
+                </Grid>
+
+                <!-- 4 步进度标签 -->
+                <UniformGrid Grid.Row="1" Columns="4">
+                    <Button x:Name="StepTab1" Click="StepTab_Click" Tag="0" Style="{StaticResource PrimaryPillButton}" Margin="0,0,6,0" Padding="10,7" Content="① 大模型 API"/>
+                    <Button x:Name="StepTab2" Click="StepTab_Click" Tag="1" Style="{StaticResource SoftPillButton}" Background="White" Margin="3,0" Padding="10,7" Content="② 识别与 OCR"/>
+                    <Button x:Name="StepTab3" Click="StepTab_Click" Tag="2" Style="{StaticResource SoftPillButton}" Background="White" Margin="3,0" Padding="10,7" Content="③ 回填与热键"/>
+                    <Button x:Name="StepTab4" Click="StepTab_Click" Tag="3" Style="{StaticResource SoftPillButton}" Background="White" Margin="6,0,0,0" Padding="10,7" Content="④ 确认并生效"/>
+                </UniformGrid>
+            </Grid>
+        </Border>
+
+        <!-- 主体内容（4 个步骤面板切换） -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,18">
+            <Grid>
+                <!-- ===== Step 1: 大模型 API 填入与测试 ===== -->
+                <StackPanel x:Name="Step1Panel" Visibility="Visible">
+                    <Border Style="{StaticResource ModernCard}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="1. 选择 AI 服务商并填入 API Key" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="支持 OpenAI、Gemini、Claude、DeepSeek、通义千问、硅基流动、Ollama 等，选好服务商预设会自动填好接口地址。"
+                                       FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="保存方案名" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="WizardProfileCombo" Grid.Column="1" IsEditable="True" Padding="8,6" Margin="0,0,8,0"
+                                          SelectionChanged="WizardProfileCombo_SelectionChanged"/>
+                                <TextBlock Grid.Column="2" Text="可直接修改方案名称" FontSize="11" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="服务商预设" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="ProviderCombo" Grid.Column="1" Padding="8,6" Margin="0,0,8,0" SelectionChanged="ProviderCombo_SelectionChanged"/>
+                                <Button x:Name="ConsoleBtn" Grid.Column="2" Content="前往获取 Key" Style="{StaticResource SoftPillButton}" Click="ConsoleBtn_Click"/>
+                            </Grid>
+
+                            <Border Background="#F7F8FE" BorderBrush="#E5E8F7" BorderThickness="1" CornerRadius="10" Padding="10,7" Margin="96,0,0,10">
+                                <TextBlock x:Name="ProviderHintText" FontSize="11.5" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="API 地址" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ApiUrlBox" Grid.Column="1" Padding="9,6" BorderBrush="#DDE2F6" TextChanged="ApiUrlBox_TextChanged"/>
+                            </Grid>
+
+                            <TextBlock x:Name="WireWarningText" Foreground="#D97706" FontSize="11.5" TextWrapping="Wrap" Margin="96,0,0,8" Visibility="Collapsed"/>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="API Key" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="ApiKeyBox" Grid.Column="1" Padding="9,6" BorderBrush="#DDE2F6"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="模型名称" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="ModelCombo" Grid.Column="1" IsEditable="True" Padding="8,6" Margin="0,0,8,0"/>
+                                <Button x:Name="FetchModelsBtn" Grid.Column="2" Content="拉取可用模型" Style="{StaticResource SoftPillButton}" Click="FetchModelsBtn_Click"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="HTTP 代理" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="HttpProxyBox" Grid.Column="1" Padding="9,6" BorderBrush="#DDE2F6"
+                                         ToolTip="可选，例如 127.0.0.1:7890 或 http://127.0.0.1:7890（直连可留空）"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource ModernCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <CheckBox x:Name="SetDefaultLlmCheck" IsChecked="True"
+                                          Content="将大模型设为默认翻译源（并绑定到桌面快捷浮窗）" FontSize="13" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="ApiTestStatusText" Text="建议填写 Key 后点右侧按钮测试是否能正常连通。"
+                                           FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,12,0"/>
+                            </StackPanel>
+                            <Button x:Name="TestApiBtn" Grid.Column="1" Content="测试连通性" Style="{StaticResource PrimaryPillButton}"
+                                    VerticalAlignment="Center" Click="TestApiBtn_Click"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Step 2: OCR 识别方式引导 ===== -->
+                <StackPanel x:Name="Step2Panel" Visibility="Collapsed">
+                    <Border Style="{StaticResource ModernCard}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="2. 选择截图文字识别方式" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="你可以随时切换：如果已经配置好了支持看图的大模型，推荐选「看图直译」，免装本地组件最省心。"
+                                       FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                            <!-- 选项 A：VLM 看图直译 -->
+                            <Border x:Name="CardOptVision" Background="#F7F8FE" BorderBrush="#DDE2F6" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,10" Cursor="Hand" MouseLeftButtonUp="CardOptVision_Click">
+                                <StackPanel>
+                                    <RadioButton x:Name="ModeVisionRadio" GroupName="WizardOcrMode" IsChecked="True"
+                                                 Content="视觉大模型看图直译 (VLM) — 推荐 · 免装本地语言包" FontSize="13.5" FontWeight="SemiBold" Checked="OcrModeRadio_Checked"/>
+                                    <TextBlock Text="截完图直接发给支持多模态的大模型（如 Gemini、GPT-4o、Claude、Qwen-VL 等），一步完成识字与翻译，不依赖系统 OCR 组件。"
+                                               FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="22,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 选项 B：WindowsOCR -->
+                            <Border x:Name="CardOptWindowsOcr" Background="#F7F8FE" BorderBrush="#DDE2F6" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,10" Cursor="Hand" MouseLeftButtonUp="CardOptWindowsOcr_Click">
+                                <StackPanel>
+                                    <Grid>
+                                        <RadioButton x:Name="ModeWindowsOcrRadio" GroupName="WizardOcrMode"
+                                                     Content="Windows 系统本地 OCR — 离线高速 · 适合规整文字与桌面界面" FontSize="13.5" FontWeight="SemiBold" Checked="OcrModeRadio_Checked"/>
+                                        <Button x:Name="OpenWinLangBtn" Content="安装系统语言包" Style="{StaticResource SoftPillButton}" Background="White"
+                                                Padding="10,4" FontSize="11" HorizontalAlignment="Right" Click="OpenWinLangBtn_Click"/>
+                                    </Grid>
+                                    <TextBlock x:Name="WinOcrDetectText" Text="正在检测本机已安装的 Windows OCR 语言包…"
+                                               FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="22,5,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 选项 C：其它 OCR -->
+                            <Border x:Name="CardOptOtherOcr" Background="#F7F8FE" BorderBrush="#DDE2F6" BorderThickness="1" CornerRadius="12" Padding="14,12" Cursor="Hand" MouseLeftButtonUp="CardOptOtherOcr_Click">
+                                <StackPanel>
+                                    <RadioButton x:Name="ModeOtherOcrRadio" GroupName="WizardOcrMode"
+                                                 Content="其他 OCR 引擎（Tesseract 离线 / 百度 OCR / 腾讯图片翻译）" FontSize="13.5" FontWeight="SemiBold" Checked="OcrModeRadio_Checked"/>
+
+                                    <StackPanel x:Name="OtherOcrDetailPanel" Margin="22,10,0,0" Visibility="Collapsed">
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="96"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="OCR 引擎" Style="{StaticResource FieldLabel}"/>
+                                            <ComboBox x:Name="OtherOcrCombo" Grid.Column="1" Padding="8,5" SelectionChanged="OtherOcrCombo_SelectionChanged">
+                                                <ComboBoxItem Content="TesseractOCR（本地离线模型）" Tag="TesseractOCR"/>
+                                                <ComboBoxItem Content="BaiduOCR（百度智能云文字识别）" Tag="BaiduOCR"/>
+                                                <ComboBoxItem Content="BaiduFanyiOCR（百度图片翻译）" Tag="BaiduFanyiOCR"/>
+                                                <ComboBoxItem Content="TencentOCR（腾讯云图片翻译）" Tag="TencentOCR"/>
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <TextBlock x:Name="OtherOcrEnvHint" FontSize="11.5" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="96,0,0,8"/>
+
+                                        <StackPanel x:Name="OtherOcrKeysPanel" Visibility="Collapsed">
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="OtherKey1Label" Grid.Column="0" Text="API Key" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox x:Name="OtherKey1Box" Grid.Column="1" Padding="8,5" BorderBrush="#DDE2F6"/>
+                                            </Grid>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="96"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="OtherKey2Label" Grid.Column="0" Text="Secret Key" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox x:Name="OtherKey2Box" Grid.Column="1" Padding="8,5" BorderBrush="#DDE2F6"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource ModernCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="260"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="默认识别原语种" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="OcrLangCombo" Grid.Column="1" Padding="8,6">
+                                <ComboBoxItem Content="日语 (jpn)" Tag="jpn"/>
+                                <ComboBoxItem Content="英语 (eng)" Tag="eng"/>
+                                <ComboBoxItem Content="简体中文 (chi_sim)" Tag="chi_sim"/>
+                                <ComboBoxItem Content="韩语 (kor)" Tag="kor"/>
+                            </ComboBox>
+                            <TextBlock Grid.Column="2" Text="看图直译时也可自动判断，此处供本地 OCR 使用" FontSize="11.5" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Step 3: 回填、热键与后台习惯 ===== -->
+                <StackPanel x:Name="Step3Panel" Visibility="Collapsed">
+                    <Border Style="{StaticResource ModernCard}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="3. 图片原位回填与热键配置" Style="{StaticResource SectionTitle}"/>
+
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="默认回填模式" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="BackfillModeCombo" Grid.Column="1" Padding="8,6">
+                                    <ComboBoxItem Content="多块定位 · 视觉大模型 (VLM)（漫画/复杂排版推荐）" Tag="VlmMulti"/>
+                                    <ComboBoxItem Content="多块定位 · WindowsOCR（网页/桌面文本极速）" Tag="WindowsOcrMulti"/>
+                                    <ComboBoxItem Content="多块定位 · TesseractOCR（本地离线分块）" Tag="TesseractMulti"/>
+                                    <ComboBoxItem Content="单区直接回填（0 额外延迟，整块直接覆盖）" Tag="Single"/>
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="全局快捷键（点击输入框后直接按下组合键，按 Backspace 清空）" Style="{StaticResource FieldLabel}"/>
+                                <Button Content="恢复默认热键" Style="{StaticResource SoftPillButton}" HorizontalAlignment="Right" Padding="10,4" FontSize="11.5" Click="ResetHotkeysBtn_Click"/>
+                            </Grid>
+
+                            <UniformGrid Columns="2" Margin="0,4,0,0">
+                                <Grid Margin="0,0,10,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="多屏截图" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="SnipHotKeyBox" Grid.Column="1" Padding="8,6" IsReadOnly="True" KeyDown="HotkeyBox_KeyDown"/>
+                                </Grid>
+
+                                <Grid Margin="10,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="剪贴板贴图" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="PinHotKeyBox" Grid.Column="1" Padding="8,6" IsReadOnly="True" KeyDown="HotkeyBox_KeyDown"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,10,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="截图翻译" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="OCRHotKeyBox" Grid.Column="1" Padding="8,6" IsReadOnly="True" KeyDown="HotkeyBox_KeyDown"/>
+                                </Grid>
+
+                                <Grid Margin="10,0,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="划词翻译" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="SelectionHotKeyBox" Grid.Column="1" Padding="8,6" IsReadOnly="True" KeyDown="HotkeyBox_KeyDown"/>
+                                </Grid>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource ModernCard}">
+                        <StackPanel>
+                            <TextBlock Text="日常后台驻留习惯" Style="{StaticResource SectionTitle}"/>
+                            <CheckBox x:Name="CloseMinimizeCheck" IsChecked="True" Margin="0,0,0,10"
+                                      Content="点击主窗口关闭按钮时最小化到系统托盘（推荐，保持全局截图与翻译热键随时可用）"/>
+                            <CheckBox x:Name="SilentStartCheck"
+                                      Content="启动软件时静默最小化到系统托盘（适合日常当作纯后台桌面翻译助手使用）"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ===== Step 4: 总结并完成 ===== -->
+                <StackPanel x:Name="Step4Panel" Visibility="Collapsed">
+                    <Border Style="{StaticResource ModernCard}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="4. 配置已就绪，确认以下清单后即可立即使用" Style="{StaticResource SectionTitle}"/>
+                            <Border Background="#F7F8FE" BorderBrush="#E5E8F7" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                                <TextBlock x:Name="SummaryText" FontSize="13.5" LineHeight="24" Foreground="{StaticResource AppTextPrimaryBrush}" TextWrapping="Wrap"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{StaticResource HeroBannerBrush}" BorderBrush="#DFE4F8" BorderThickness="1" CornerRadius="16" Padding="18,14">
+                        <StackPanel>
+                            <TextBlock Text="小提示" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="• 后续可随时在主界面或「设置中心」再次打开本引导助手，或单独调整大模型、OCR 与热键。&#x0a;• 若使用本地 WindowsOCR 且尚未安装对应语言包，建议在系统设置安装完成后直接使用。"
+                                       FontSize="12.5" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- 底部导航操作栏 -->
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="24,12">
+            <Grid>
+                <TextBlock x:Name="StepHintLabel" Text="第 1 / 4 步 · 配置大模型接口" FontSize="12" Foreground="{StaticResource AppTextMutedBrush}" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="PrevBtn" Content="上一步" Style="{StaticResource SoftPillButton}" Margin="0,0,8,0" Click="PrevBtn_Click" Visibility="Collapsed"/>
+                    <Button x:Name="NextBtn" Content="下一步" Style="{StaticResource PrimaryPillButton}" Click="NextBtn_Click"/>
+                    <Button x:Name="SaveFinishBtn" Content="保存并完成" Style="{StaticResource PrimaryPillButton}" Margin="0,0,8,0" Click="SaveFinishBtn_Click" Visibility="Collapsed"/>
+                    <Button x:Name="SaveAndSnipBtn" Content="保存并试截一张" Style="{StaticResource SoftPillButton}" Click="SaveAndSnipBtn_Click" Visibility="Collapsed"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

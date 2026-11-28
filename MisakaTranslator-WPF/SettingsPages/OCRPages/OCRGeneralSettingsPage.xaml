@@ -1,23 +1,57 @@
 ﻿<Page x:Class="MisakaTranslator_WPF.SettingsPages.OCRGeneralSettingsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-      xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:hc="https://handyorg.github.io/handycontrol"
-      xmlns:local="clr-namespace:MisakaTranslator_WPF.SettingsPages"
-      mc:Ignorable="d" 
-      d:DesignHeight="450" d:DesignWidth="594"
-      Title="OCRGeneralSettingsPage">
+      mc:Ignorable="d"
+      d:DesignHeight="540" d:DesignWidth="700"
+      Title="OCRGeneralSettingsPage"
+      Background="{StaticResource AppCanvasBrush}">
 
     <hc:ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Background="White">
-            <TextBlock Text="{StaticResource OCRGeneralSettingsPage_Introduce}" FontSize="16" Margin="10" TextWrapping="WrapWithOverflow"/>
-            <hc:ComboBox Name="OCRSourceCombox" Margin="10,10,10,50" Width="380" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left" hc:InfoElement.Title="{StaticResource OCRGeneralSettingsPage_OCRSource}" SelectionChanged="OCRsourceCombox_SelectionChanged" HorizontalAlignment="Left" />
+        <StackPanel Margin="26,22">
+            <TextBlock Text="快捷键与 OCR 通用设置" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+            <TextBlock Text="{StaticResource OCRGeneralSettingsPage_Introduce}" FontSize="12.5" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,16"/>
 
-            <TextBlock Text="{StaticResource OCRGeneralSettingsPage_Introduce_GlobalOCR}" FontSize="16" Margin="10" TextWrapping="WrapWithOverflow"/>
-            <hc:TextBox Name="OCRHotKeyBox" Margin="10" Width="380" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left" hc:InfoElement.Title="{StaticResource OCRGeneralSettingsPage_GlobalOCRHotKey}"  HorizontalAlignment="Left" KeyDown="OCRHotKeyBox_KeyDown" />
-            <hc:ComboBox Name="OCRLangCombox" Margin="10" Width="200" hc:InfoElement.TitleWidth="80" hc:InfoElement.TitlePlacement="Left" hc:InfoElement.Title="{StaticResource ChooseHandleFuncPage_OCRLangCBox}" HorizontalAlignment="Left" SelectionChanged="OCRLangCombox_SelectionChanged" />
+            <Border Style="{StaticResource ModernCard}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="OCR 识别引擎与语言" Style="{StaticResource SectionTitle}"/>
+                    <CheckBox x:Name="UseVisionLlmCheckBox"
+                              Content="桌面截图翻译优先使用「大模型看图直译 (VLM)」— 跳过传统 OCR，无需安装 Windows OCR 语言包"
+                              Margin="0,0,0,12" HorizontalAlignment="Left" Click="UseVisionLlmCheckBox_Click"/>
+                    <hc:ComboBox Name="OCRSourceCombox" Margin="0,0,0,12" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                 hc:InfoElement.Title="{StaticResource OCRGeneralSettingsPage_OCRSource}" SelectionChanged="OCRsourceCombox_SelectionChanged" HorizontalAlignment="Left"/>
+                    <hc:ComboBox Name="OCRLangCombox" Margin="0,0,0,12" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                 hc:InfoElement.Title="{StaticResource ChooseHandleFuncPage_OCRLangCBox}" HorizontalAlignment="Left" SelectionChanged="OCRLangCombox_SelectionChanged"/>
+                    <hc:ComboBox x:Name="BackfillModeCombo" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                 hc:InfoElement.Title="默认原位回填策略" HorizontalAlignment="Left" SelectionChanged="BackfillModeCombo_SelectionChanged">
+                        <ComboBoxItem Content="单区直接回填（框选整块译文覆盖）" Tag="Single"/>
+                        <ComboBoxItem Content="多块定位 · 视觉大模型 (VLM)" Tag="VlmMulti"/>
+                        <ComboBoxItem Content="多块定位 · WindowsOCR" Tag="WindowsOcrMulti"/>
+                        <ComboBoxItem Content="多块定位 · TesseractOCR" Tag="TesseractMulti"/>
+                    </hc:ComboBox>
+                </StackPanel>
+            </Border>
 
+            <Border Style="{StaticResource ModernCard}">
+                <StackPanel>
+                    <TextBlock Text="桌面全局快捷键（点击输入框按下组合键，按 Backspace/Delete 清空）" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="{StaticResource OCRGeneralSettingsPage_Introduce_GlobalOCR}" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                    <hc:TextBox Name="SnipHotKeyBox" Margin="0,0,0,10" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                hc:InfoElement.Title="多屏截图快捷键" HorizontalAlignment="Left" KeyDown="SnipHotKeyBox_KeyDown"/>
+                    <hc:TextBox Name="PinHotKeyBox" Margin="0,0,0,10" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                hc:InfoElement.Title="剪贴板贴图快捷键" HorizontalAlignment="Left" KeyDown="PinHotKeyBox_KeyDown"/>
+                    <hc:TextBox Name="OCRHotKeyBox" Margin="0,0,0,10" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                hc:InfoElement.Title="{StaticResource OCRGeneralSettingsPage_GlobalOCRHotKey}" HorizontalAlignment="Left" KeyDown="OCRHotKeyBox_KeyDown"/>
+                    <hc:TextBox Name="SelectionHotKeyBox" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                hc:InfoElement.Title="划词翻译快捷键" HorizontalAlignment="Left" KeyDown="SelectionHotKeyBox_KeyDown" Margin="0,0,0,12"/>
+                    <hc:TextBox Name="SnipIgnoreBox" Width="460" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
+                                hc:InfoElement.Title="全局热键忽略进程" hc:InfoElement.Placeholder="全屏游戏内防误触，分号分隔如: cs2; GenshinImpact"
+                                HorizontalAlignment="Left" TextChanged="SnipIgnoreBox_TextChanged"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </hc:ScrollViewer>
 </Page>

@@ -39,6 +39,7 @@ namespace TranslatorLibrary
             { "DeepL", "DeepLTranslator"},
             {"ChatGPT","ChatGPTTranslator" },
             { "Azure OpenAI", nameof(AzureOpenAITranslator) },
+            { "大模型翻译(通用)", nameof(LlmTranslator) },
             { "本地人工翻译(见说明)" , "ArtificialTranslator"}
         };
 
@@ -99,6 +100,9 @@ namespace TranslatorLibrary
         }
 
         static HttpClient HC;
+        static HttpClient LlmHC;
+        static string _proxyAddr;
+
         /// <summary>
         /// 获得HttpClinet单例，第一次调用自动初始化
         /// </summary>
@@ -108,20 +112,52 @@ namespace TranslatorLibrary
                 lock (typeof(CommonFunction))
                     if (HC == null)
                     {
-                        HC = new HttpClient() { Timeout = TimeSpan.FromSeconds(8) };
-                        HC.DefaultRequestHeaders.UserAgent.ParseAdd("MisakaTranslator");
-                        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; // For FX4.7
+                        HC = CreateClient(TimeSpan.FromSeconds(8));
                     }
             return HC;
         }
+
+        /// <summary>
+        /// 专用于大模型流式/长耗时请求的 HttpClient（总超时 3 分钟，由空闲超时控制断流）
+        /// </summary>
+        public static HttpClient GetLlmHttpClient()
+        {
+            if (LlmHC == null)
+                lock (typeof(CommonFunction))
+                    if (LlmHC == null)
+                    {
+                        LlmHC = CreateClient(TimeSpan.FromMinutes(3));
+                    }
+            return LlmHC;
+        }
+
+        private static HttpClient CreateClient(TimeSpan timeout)
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; // For FX4.7
+            HttpClient client;
+            if (!string.IsNullOrWhiteSpace(_proxyAddr))
+            {
+                var px = new WebProxy() { Address = new Uri(_proxyAddr), UseDefaultCredentials = true };
+                var ph = new HttpClientHandler() { Proxy = px };
+                client = new HttpClient(ph) { Timeout = timeout };
+            }
+            else
+            {
+                client = new HttpClient() { Timeout = timeout };
+            }
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MisakaTranslator");
+            return client;
+        }
+
         public static void SetHttpProxiedClient(string addr)
         {
-            if (HC == null)
+            if (string.IsNullOrWhiteSpace(addr)) return;
+            lock (typeof(CommonFunction))
             {
-                var px = new WebProxy() { Address = new Uri(addr), UseDefaultCredentials = true };
-                var ph = new HttpClientHandler() { Proxy = px };
-                HC = new HttpClient(ph) { Timeout = TimeSpan.FromSeconds(8) };
-                HC.DefaultRequestHeaders.UserAgent.ParseAdd("MisakaTranslator");
+                if (_proxyAddr == addr && HC != null) return;
+                _proxyAddr = addr;
+                HC = CreateClient(TimeSpan.FromSeconds(8));
+                LlmHC = CreateClient(TimeSpan.FromMinutes(3));
             }
         }
 

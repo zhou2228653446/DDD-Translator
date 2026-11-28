@@ -4,56 +4,90 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:hc="https://handyorg.github.io/handycontrol"
-        xmlns:local="clr-namespace:MisakaTranslator_WPF"
         mc:Ignorable="d"
-        Title="{StaticResource SettingsMenu_WinName}" Height="476" MinHeight="476" Width="800" MinWidth="800">
+        Title="{StaticResource SettingsMenu_WinName}"
+        Height="640" MinHeight="560" Width="980" MinWidth="880"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextRenderingMode="ClearType"
+        Background="{StaticResource AppCanvasBrush}">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="200"/>
+            <ColumnDefinition Width="236"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <hc:SideMenu BorderThickness="1" Width="200" HorizontalAlignment="Left" VerticalAlignment="Stretch" >
-            <hc:Interaction.Triggers>
-                <hc:EventTrigger EventName="SelectionChanged">
-                    <hc:EventToCommand Command="{Binding SwitchItemCmd}" PassEventArgsToCommand="True"/>
-                </hc:EventTrigger>
-            </hc:Interaction.Triggers>
-            <hc:SideMenuItem IsSelected="True" Header="{StaticResource SettingsMenu_About}" FontSize="15" Selected="Item_About_Selected"/>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_SoftwareSettings}" FontSize="15" Selected="Item_SoftwareSettings_Selected"/>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_LESettings}" FontSize="15" Selected="Item_LESettings_Selected"/>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_HookSettings}" FontSize="15" Selected="Item_HookSettings_Selected"/>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings}" FontSize="15">
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_General}" Selected="Item_OCRGeneral_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_Baidu}" Selected="Item_BaiduOCR_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_BaiduFanyi}" Selected="Item_BaiduFanyiOCR_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_Tencent}" Selected="Item_TencentOCR_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_TesseractCli}" Selected="Item_TesseractCli_Selected"/>
-            </hc:SideMenuItem>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings}" FontSize="15">
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_General}" Selected="Item_TransGeneral_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Baidu}" Selected="Item_BaiduTrans_Selected"/>
-                <!-- <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_TencentFYJ}" Selected="Item_FYJTrans_Selected"/> -->
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_TencentOld}" Selected="Item_TXOTrans_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_YoudaoZhiyun}" Selected="Item_YDZYTrans_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Caiyun}" Selected="Item_Caiyun_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Xiaoniu}" Selected="Item_Xiaoniu_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Jbeijing}" Selected="Item_JBeijing_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_KingsoftFAIT}" Selected="Item_KingsoftFAIT_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Dreye}" Selected="Item_Dreye_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_DeepL}" Selected="Item_DeepLTrans_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_ChatGPT}" Selected="Item_ChatGPTTrans_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_AzureOpenAI}" Selected="Item_AzureOpenAITrans_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_IBM}" Selected="Item_IBM_Selected"/>
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Yandex}" Selected="Item_Yandex_Selected"/>
-            </hc:SideMenuItem>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_DictSettings}" FontSize="15">
-                <hc:SideMenuItem Header="{StaticResource SettingsMenu_DictSettings_xxgrz}" Selected="Item_xxgrz_Selected"/>
-                <hc:SideMenuItem Header="MeCab" Selected="Item_MeCabSettings_Selected"/>
-            </hc:SideMenuItem>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_TTSSettings}" FontSize="15" Selected="Item_TTSSettings_Selected"/>
-            <hc:SideMenuItem Header="{StaticResource SettingsMenu_ATSettings}" FontSize="15" Selected="Item_ATSettings_Selected"/>
-        </hc:SideMenu>
-        <Frame Grid.Column="1" Name="SettingFrame" Source="SettingsPages/AboutPage.xaml" NavigationUIVisibility="Hidden"/>
+
+        <Border Grid.Column="0" Background="#FDFDFF" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="{StaticResource HeroBannerBrush}" BorderBrush="#E5E8F7" BorderThickness="0,0,0,1" Padding="16,14">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="30" Height="30" CornerRadius="10" Background="{StaticResource PrimaryGradientBrush}" Margin="0,0,10,0">
+                            <Path Data="{StaticResource IconSettings}" Fill="White" Width="15" Height="15" Stretch="Uniform"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="DDD 设置中心" FontSize="14" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                            <TextBlock Text="修改后自动保存生效" FontSize="10.5" Foreground="{StaticResource AppTextSecondaryBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <hc:SideMenu x:Name="MainSideMenu" BorderThickness="0" Width="235" HorizontalAlignment="Left" Background="Transparent" Padding="6,10">
+                    <hc:SideMenuItem IsSelected="True" Header="{StaticResource SettingsMenu_SoftwareSettings}" FontSize="14" Selected="Item_SoftwareSettings_Selected"/>
+                    <hc:SideMenuItem x:Name="MenuLlmItem" Header="★ 大模型 API 配置" FontSize="14" FontWeight="SemiBold" Selected="Item_LlmTrans_Selected"/>
+                    <hc:SideMenuItem x:Name="MenuOcrGeneralItem" Header="★ 快捷键与 OCR 通用" FontSize="14" Selected="Item_OCRGeneral_Selected"/>
+                    <hc:SideMenuItem Header="★ 翻译源通用设置" FontSize="14" Selected="Item_TransGeneral_Selected"/>
+
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings}" FontSize="14">
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_General}" Selected="Item_TransGeneral_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Llm}" Selected="Item_LlmTrans_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Baidu}" Selected="Item_BaiduTrans_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_TencentOld}" Selected="Item_TXOTrans_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_YoudaoZhiyun}" Selected="Item_YDZYTrans_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Caiyun}" Selected="Item_Caiyun_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Xiaoniu}" Selected="Item_Xiaoniu_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Jbeijing}" Selected="Item_JBeijing_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_KingsoftFAIT}" Selected="Item_KingsoftFAIT_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Dreye}" Selected="Item_Dreye_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_DeepL}" Selected="Item_DeepLTrans_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_ChatGPT}" Selected="Item_ChatGPTTrans_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_AzureOpenAI}" Selected="Item_AzureOpenAITrans_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_IBM}" Selected="Item_IBM_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_TranslatorSettings_Yandex}" Selected="Item_Yandex_Selected"/>
+                    </hc:SideMenuItem>
+
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings}" FontSize="14">
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_General}" Selected="Item_OCRGeneral_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_Baidu}" Selected="Item_BaiduOCR_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_BaiduFanyi}" Selected="Item_BaiduFanyiOCR_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_Tencent}" Selected="Item_TencentOCR_Selected"/>
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_OCRSettings_TesseractCli}" Selected="Item_TesseractCli_Selected"/>
+                    </hc:SideMenuItem>
+
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_HookSettings}" FontSize="14" Selected="Item_HookSettings_Selected"/>
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_LESettings}" FontSize="14" Selected="Item_LESettings_Selected"/>
+
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_DictSettings}" FontSize="14">
+                        <hc:SideMenuItem Header="{StaticResource SettingsMenu_DictSettings_xxgrz}" Selected="Item_xxgrz_Selected"/>
+                        <hc:SideMenuItem Header="MeCab" Selected="Item_MeCabSettings_Selected"/>
+                    </hc:SideMenuItem>
+
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_TTSSettings}" FontSize="14" Selected="Item_TTSSettings_Selected"/>
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_ATSettings}" FontSize="14" Selected="Item_ATSettings_Selected"/>
+                    <hc:SideMenuItem Header="{StaticResource SettingsMenu_About}" FontSize="14" Selected="Item_About_Selected"/>
+                </hc:SideMenu>
+                </ScrollViewer>
+                <Border Grid.Row="2" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="12,10">
+                    <Button Content="一条龙配置引导助手" Style="{StaticResource PrimaryPillButton}" Click="OpenSetupWizardBtn_Click" HorizontalContentAlignment="Center"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Frame Grid.Column="1" Name="SettingFrame" Source="SettingsPages/SoftwareSettingsPage.xaml" NavigationUIVisibility="Hidden" Background="{StaticResource AppCanvasBrush}"/>
     </Grid>
 </Window>
-    

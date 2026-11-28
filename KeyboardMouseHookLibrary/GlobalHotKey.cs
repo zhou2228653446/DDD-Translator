@@ -34,9 +34,19 @@ namespace KeyboardMouseHookLibrary
                 if (var.Value == callBack)
                 {
                     PInvoke.UnregisterHotKey((HWND)hWnd, var.Key);
+                    _keymap.Remove(var.Key);
                     return;
                 }
             }
+        }
+
+        public void UnRegisterAll(IntPtr hWnd)
+        {
+            foreach (int id in _keymap.Keys)
+            {
+                PInvoke.UnregisterHotKey((HWND)hWnd, id);
+            }
+            _keymap.Clear();
         }
 
         // 快捷键消息处理
@@ -58,26 +68,30 @@ namespace KeyboardMouseHookLibrary
         /// <param name="callback"></param>
         public bool RegisterHotKeyByStr(string str, IntPtr handle, HotKeyCallBackHandler callback)
         {
-            if (str == "")
+            if (string.IsNullOrWhiteSpace(str))
                 return false;
             HOT_KEY_MODIFIERS modifiers = 0;
             Keys vk = Keys.None;
             foreach (string value in str.Split('+'))
             {
-                switch (value.Trim())
+                string trimmed = value.Trim();
+                switch (trimmed)
                 {
                     case "Ctrl":
-                        modifiers = HOT_KEY_MODIFIERS.MOD_CONTROL;
+                        modifiers |= HOT_KEY_MODIFIERS.MOD_CONTROL;
                         break;
                     case "Alt":
-                        modifiers = HOT_KEY_MODIFIERS.MOD_ALT;
+                        modifiers |= HOT_KEY_MODIFIERS.MOD_ALT;
                         break;
                     case "Shift":
-                        modifiers = HOT_KEY_MODIFIERS.MOD_SHIFT;
+                        modifiers |= HOT_KEY_MODIFIERS.MOD_SHIFT;
+                        break;
+                    case "Win":
+                        modifiers |= HOT_KEY_MODIFIERS.MOD_WIN;
                         break;
                     default:
                     {
-                        string pattern = Regex.IsMatch(value, @"[0-9]") ?  "D" + value.Trim() : value.Trim();
+                        string pattern = Regex.IsMatch(trimmed, @"^[0-9]$") ? "D" + trimmed : trimmed;
                         if (!Enum.TryParse<Keys>(pattern, out vk))
                             return false;
                         break;
@@ -85,8 +99,9 @@ namespace KeyboardMouseHookLibrary
                 }
             }
 
+            if (vk == Keys.None)
+                return false;
 
-            //这里注册了Ctrl+Alt+E 快捷键
             return RegisterGlobalHotKey((HWND)handle, modifiers, vk, callback);
         }
 

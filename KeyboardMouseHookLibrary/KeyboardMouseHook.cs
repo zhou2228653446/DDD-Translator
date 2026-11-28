@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -55,7 +56,10 @@ namespace KeyboardMouseHookLibrary
         public bool Start(bool isMouse,int keyCode)
         {
             processMonitor = new Process();
-            processMonitor.StartInfo.FileName = "KeyboardMouseMonitor.exe";
+            string monitorPath = AppDomain.CurrentDomain.GetData("KeyboardMouseMonitorPath") as string;
+            processMonitor.StartInfo.FileName = !string.IsNullOrEmpty(monitorPath) && File.Exists(monitorPath)
+                ? monitorPath
+                : "KeyboardMouseMonitor.exe";
             //加额外参数
             if (isMouse) {
                 processMonitor.StartInfo.Arguments = "1 " + keyCode;

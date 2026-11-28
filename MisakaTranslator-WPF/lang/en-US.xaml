@@ -38,7 +38,7 @@
     <sys:String x:Key="MainWindow_GameExitedRehook_Ask">The game has exited. Automatically resume translation when it restarts? (It will re-attach using the saved hook code, waiting up to 5 minutes.)</sys:String>
 
     <sys:String x:Key="SettingsMenu_WinName">Preferences</sys:String>
-    <sys:String x:Key="SettingsMenu_About">MisakaTranslator</sys:String>
+    <sys:String x:Key="SettingsMenu_About">DDD Translator</sys:String>
     <sys:String x:Key="SettingsMenu_SoftwareSettings">Software Settings</sys:String>
     <sys:String x:Key="SettingsMenu_LESettings">Locale Emulator Settings</sys:String>
     <sys:String x:Key="SettingsMenu_HookSettings">Hook Settings</sys:String>
@@ -68,6 +68,7 @@
     <sys:String x:Key="SettingsMenu_TranslatorSettings_DeepL">DeepL</sys:String>
     <sys:String x:Key="SettingsMenu_TranslatorSettings_ChatGPT">ChatGPT</sys:String>
     <sys:String x:Key="SettingsMenu_TranslatorSettings_AzureOpenAI">Azure OpenAI</sys:String>
+    <sys:String x:Key="SettingsMenu_TranslatorSettings_Llm">LLM Translator (Universal)</sys:String>
     <sys:String x:Key="SettingsMenu_TranslatorSettings_IBM">IBM</sys:String>
     <sys:String x:Key="SettingsMenu_TranslatorSettings_Yandex">Yandex</sys:String>
 
@@ -319,11 +320,11 @@
     <sys:String x:Key="MecabDictPage_ClearPath">Clear</sys:String>
     <sys:String x:Key="TranslateWin_NoMeCab_Hint">Can't find MeCab Database，please set folder properly.</sys:String>
 
-    <sys:String x:Key="ChooseHookFuncPage_MBOX_hookcodeConfirm_left">MisakaTranslator has detected that you have input custom H-code behavior. The last H-code recorded is</sys:String>
+    <sys:String x:Key="ChooseHookFuncPage_MBOX_hookcodeConfirm_left">DDD Translator has detected that you have input custom H-code behavior. The last H-code recorded is</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_MBOX_hookcodeConfirm_right">If you confirm that this H-code can get text, please select "Yes"; if it can't, select "No" to re-inject a custom H-code; if you do not need a custom H-code, please select "Cancel" to enter the next interface.</sys:String>
     <sys:String x:Key="ChooseHookFuncPage_BtnCannotfindHook">Can not find correct Hook?</sys:String>
     
-    <sys:String x:Key="App_Global_ErrorHint_left">MisakaTranslator encountered an exception that cannot be resolved. It is about to exit. Details about this exception have been stored in the "</sys:String>
+    <sys:String x:Key="App_Global_ErrorHint_left">DDD Translator encountered an exception that cannot be resolved. It is about to exit. Details about this exception have been stored in the "</sys:String>
     <sys:String x:Key="App_Global_ErrorHint_right">" file in the "logs" Directory. To better the Translator, sending these files to the developer on GitHub to troubleshoot is appreciated.</sys:String>
 
     <sys:String x:Key="SettingsMenu_TTSSettings">TTS Settings</sys:String>

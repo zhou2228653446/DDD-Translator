@@ -5,122 +5,508 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:hc="https://handyorg.github.io/handycontrol"
-    xmlns:fa="http://schemas.fontawesome.io/icons/"
     mc:Ignorable="d"
-    d:Height="540" d:Width="960"
-    Title="MisakaTranslator" Background="White" WindowStartupLocation="CenterScreen"
+    Height="650" Width="1050" MinHeight="560" MinWidth="900"
+    Title="DDD截图·翻译助手"
+    Background="{StaticResource AppCanvasBrush}"
+    UseLayoutRounding="True"
+    SnapsToDevicePixels="True"
+    TextOptions.TextRenderingMode="ClearType"
+    WindowStartupLocation="CenterScreen"
     Closing="BlurWindow_Closing" ContentRendered="BlurWindow_ContentRendered">
 
     <Window.Resources>
-        <ResourceDictionary Source = "Appearance.xaml"/>
+        <ResourceDictionary Source="Appearance.xaml"/>
     </Window.Resources>
 
-    <Grid Margin="5">
-        <hc:ScrollViewer Grid.Row="0" Grid.Column="1"  Margin="10,10,10,10.5" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Hidden" hc:ScrollViewerAttach.Orientation="Horizontal" Grid.ColumnSpan="2">
-            <hc:WaterfallPanel Name="GameLibraryPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Height="250" Groups="2" Orientation="Vertical" hc:PanelElement.FluidMoveBehavior="{StaticResource BehaviorXY200}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="232"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-            </hc:WaterfallPanel>
-        </hc:ScrollViewer>
+        <!-- ===== 左侧导航栏 ===== -->
+        <Border Grid.Column="0" Background="#FDFDFF" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="0,0,1,0">
+            <Grid Margin="16,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-        
-        <StackPanel Orientation="Horizontal" Grid.Column="2">
-            <Button fa:Awesome.Content="Rocket" Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Foreground="{DynamicResource MainBtnColor}" FontSize="40" Background="#01FFFFFF"  Height="64" Width="64"  Effect="{StaticResource EffectShadow5}" Click="AutoStart_BtnClick" Margin="0,0,0,0.5">
-                <hc:Poptip.Instance>
-                    <hc:Poptip FontSize="15" Foreground="Black" FontFamily="微软雅黑" Content="{StaticResource MainWindow_Tip_AutoStart}" Placement="Right"/>
-                </hc:Poptip.Instance>
-            </Button>
+                <!-- 品牌标识 -->
+                <StackPanel Grid.Row="0" Margin="4,0,4,22">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="38" Height="38" CornerRadius="12" BorderBrush="#D6DCF5" BorderThickness="1">
+                            <Border.Background>
+                                <ImageBrush ImageSource="pack://application:,,,/MisakaTranslator-WPF;component/logo.ico" Stretch="UniformToFill"/>
+                            </Border.Background>
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="DDD" FontSize="16.5" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                <Border Background="#EEF0FF" CornerRadius="6" Padding="6,1.5" Margin="6,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="截图·翻译助手" FontSize="10" FontWeight="SemiBold" Foreground="#5B6EF5"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="截图 · 贴图 · 游戏 · 漫画" FontSize="11" Foreground="{StaticResource AppTextMutedBrush}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
 
-            <Button fa:Awesome.Content="Book" Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Foreground="{DynamicResource MainBtnColor}" FontSize="40" Background="#01FFFFFF"  Height="64" Width="64"  Effect="{StaticResource EffectShadow5}" Click="ComicTransBtn_Click" Margin="20,0,0,0.5">
-                <hc:Poptip.Instance>
-                    <hc:Poptip FontSize="15" Foreground="Black" FontFamily="微软雅黑" Content="{StaticResource MainWindow_Tip_ComicTrans}" Placement="Right"/>
-                </hc:Poptip.Instance>
-            </Button>
+                <!-- 主导航 -->
+                <StackPanel Grid.Row="1">
+                    <TextBlock Text="功能切换" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AppTextMutedBrush}" Margin="12,0,0,6"/>
 
-        </StackPanel>
+                    <RadioButton x:Name="NavDesktopBtn" GroupName="MainNav" IsChecked="True" Style="{StaticResource SidebarNavRadio}" Checked="NavTab_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconSnip}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,10,0"/>
+                            <TextBlock Text="截图与桌面工具" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
 
-        <StackPanel Orientation="Horizontal" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-            <Button fa:Awesome.Content="Language" Foreground="{DynamicResource MainBtnColor}" FontSize="40" Background="#01FFFFFF" Height="64" Width="64" Effect="{StaticResource EffectShadow5}"  Margin="0,0,20,0.5" Click="LanguageBtn_Click">
-                <Button.ContextMenu>
-                    <ContextMenu x:Name="LanguageContextMenu">
-                        <MenuItem Header="中文" Click="Language_MenuItem_Click" Tag="zh-cn"/>
-                        <MenuItem Header="English" Click="Language_MenuItem_Click" Tag="en-us"/>
-                    </ContextMenu>
-                </Button.ContextMenu>
-            </Button>
-            <Button fa:Awesome.Content="Cog" Foreground="{DynamicResource MainBtnColor}" FontSize="40" Background="#01FFFFFF"  Height="64" Width="64"  Effect="{StaticResource EffectShadow5}" Click="SettingsBtn_Click" Margin="0,0,0,0.5">
-                <hc:Poptip.Instance>
-                    <hc:Poptip FontSize="15" Foreground="Black" FontFamily="微软雅黑" Content="{StaticResource MainWindow_Tip_Settings}" Placement="Left"/>
-                </hc:Poptip.Instance>
-            </Button>
-        </StackPanel>
+                    <RadioButton x:Name="NavGamesBtn" GroupName="MainNav" Style="{StaticResource SidebarNavRadio}" Checked="NavTab_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconGamepad}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,10,0"/>
+                            <TextBlock Text="游戏翻译库" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
 
-        <hc:Drawer Name="AddNewGameDrawer" ShowMode="Press" MaskCanClose="True" Dock="Top">
-            
-        <StackPanel Orientation="Vertical" Background="{DynamicResource TranslateWindowBackground}">
-            <Border Padding="30" Effect="{StaticResource EffectShadow3}">
-                <hc:ButtonGroup Orientation="Horizontal">
-                        <Button Background="{DynamicResource BoxBtnColor}" Content="{StaticResource BtnHookGuide}" Click="HookGuideBtn_Click" Height="50"></Button>
-                        <Button Background="{DynamicResource BoxBtnColor}" Content="{StaticResource BtnOCRGuide}" Click="OCRGuideBtn_Click" Height="50"></Button>
-                        <Button Background="{DynamicResource BoxBtnColor}" Content="{StaticResource BtnClipboardGuide}" Click="ClipboardGuideBtn_Click" Height="50"></Button>
-                    </hc:ButtonGroup>
+                    <RadioButton x:Name="NavMangaBtn" GroupName="MainNav" Style="{StaticResource SidebarNavRadio}" Checked="NavTab_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconBook}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Width="16" Height="16" Stretch="Uniform" Margin="0,0,10,0"/>
+                            <TextBlock Text="漫画阅读翻译" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- 底部工具区 -->
+                <StackPanel Grid.Row="2">
+                    <Border Background="{StaticResource HeroBannerBrush}" BorderBrush="#E5E8F7" BorderThickness="1" CornerRadius="14" Padding="12,10" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0"/>
+                                    <TextBlock Text="后台待命中" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TrayStatusHint" Text="点关闭自动收进系统托盘" FontSize="10.5" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="收起" Style="{StaticResource SoftPillButton}" Background="White" Padding="10,4" FontSize="11" Click="HideToTrayBtn_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Style="{StaticResource SoftPillButton}" Click="SettingsBtn_Click" HorizontalContentAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconSettings}" Fill="#475569" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
+                                <TextBlock Text="设置中心"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Style="{StaticResource SoftPillButton}" Padding="10,7" Click="LanguageBtn_Click" ToolTip="切换界面语言">
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="LanguageContextMenu">
+                                    <MenuItem Header="中文" Click="Language_MenuItem_Click" Tag="zh-cn"/>
+                                    <MenuItem Header="English" Click="Language_MenuItem_Click" Tag="en-us"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <Path Data="{StaticResource IconTranslate}" Fill="#475569" Width="15" Height="15" Stretch="Uniform"/>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===== 右侧主内容区 ===== -->
+        <Grid Grid.Column="1" Margin="26,22">
+
+            <!-- 视图 1：桌面小窝 -->
+            <ScrollViewer x:Name="DesktopWorkbenchView" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <!-- 轻快欢迎横幅（投影放在独立底层兄弟节点，防止文字被 Effect 糊掉） -->
+                    <Grid Margin="0,0,0,18">
+                        <Border Background="White" CornerRadius="18" Effect="{StaticResource CardShadow}" IsHitTestVisible="False"/>
+                        <Border Background="{StaticResource HeroBannerBrush}" BorderBrush="#DFE4F8" BorderThickness="1,1,1,2" CornerRadius="18" Padding="22,18">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                                        <TextBlock Text="DDD截图·翻译助手" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                        <Border Background="#FFFFFFCC" BorderBrush="#D6DCF5" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="随用随呼 · 轻量常驻" FontSize="11" FontWeight="SemiBold" Foreground="#5B6EF5"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="支持多屏截图、屏幕贴图、划词与图片原位回填，关闭窗口后在托盘随时待命。"
+                                               FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Button Style="{StaticResource PrimaryPillButton}" Click="HeroOcrBtn_Click" Padding="15,9" Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconSparkles}" Fill="White" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
+                                            <TextBlock Text="截图翻译"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource SoftPillButton}" Background="White" Click="HeroSnipBtn_Click" Padding="13,8">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconSnip}" Fill="#5B6EF5" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
+                                            <TextBlock Text="开始截图"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- 2x2 快捷功能卡 -->
+                    <UniformGrid Columns="2" Margin="0,0,0,16">
+                        <!-- 多屏截图 -->
+                        <Border Style="{StaticResource InteractiveActionCard}" Margin="0,0,9,9" MouseLeftButtonUp="CardSnip_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="48" Height="48" CornerRadius="15" VerticalAlignment="Center">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#E8EEFF" Offset="0"/>
+                                            <GradientStop Color="#DBEAFE" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Path Data="{StaticResource IconSnip}" Fill="#4F6EF7" Width="22" Height="22" Stretch="Uniform"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="多屏截图" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                    <TextBlock Text="跨屏框选 · 涂鸦标注 · 放大镜取色" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Border Grid.Column="2" Style="{StaticResource KeyCapBadge}" VerticalAlignment="Top">
+                                    <TextBlock x:Name="CardSnipKeyText" Text="F1" FontSize="11" FontFamily="Consolas" Foreground="#4B5578"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- 剪贴板贴图 -->
+                        <Border Style="{StaticResource InteractiveActionCard}" Margin="9,0,0,9" MouseLeftButtonUp="CardPin_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="48" Height="48" CornerRadius="15" VerticalAlignment="Center">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#E7FBF0" Offset="0"/>
+                                            <GradientStop Color="#CCFBF1" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Path Data="{StaticResource IconPin}" Fill="#10B981" Width="21" Height="21" Stretch="Uniform"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="桌面贴图" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                    <TextBlock Text="钉在最顶层参考 · 滚轮缩放 · Ctrl+滚轮透明" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Border Grid.Column="2" Style="{StaticResource KeyCapBadge}" VerticalAlignment="Top">
+                                    <TextBlock x:Name="CardPinKeyText" Text="F3" FontSize="11" FontFamily="Consolas" Foreground="#4B5578"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- 截图翻译 -->
+                        <Border Style="{StaticResource InteractiveActionCard}" Margin="0,9,9,0" MouseLeftButtonUp="CardOcr_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="48" Height="48" CornerRadius="15" VerticalAlignment="Center">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#FFF4E0" Offset="0"/>
+                                            <GradientStop Color="#FFE8EB" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Path Data="{StaticResource IconTranslate}" Fill="#F59E0B" Width="22" Height="22" Stretch="Uniform"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="截图翻译 · 回填" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                    <TextBlock Text="框选即译，支持大模型看图与译文覆盖回填" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Border Grid.Column="2" Style="{StaticResource KeyCapBadge}" VerticalAlignment="Top">
+                                    <TextBlock x:Name="CardOcrKeyText" Text="Ctrl+Alt+Q" FontSize="11" FontFamily="Consolas" Foreground="#4B5578"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- 划词 / 剪贴板翻译 -->
+                        <Border Style="{StaticResource InteractiveActionCard}" Margin="9,9,0,0" MouseLeftButtonUp="CardSelection_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="48" Height="48" CornerRadius="15" VerticalAlignment="Center">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#F4EAFF" Offset="0"/>
+                                            <GradientStop Color="#FCE7F3" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Path Data="{StaticResource IconText}" Fill="#A855F7" Width="21" Height="21" Stretch="Uniform"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="14,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="划词 / 剪贴板翻译" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                    <TextBlock Text="选中外文按热键，浮窗即时显示流式译文" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Border Grid.Column="2" Style="{StaticResource KeyCapBadge}" VerticalAlignment="Top">
+                                    <TextBlock x:Name="CardSelKeyText" Text="Alt+D" FontSize="11" FontFamily="Consolas" Foreground="#4B5578"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </UniformGrid>
+
+                    <!-- 当前搭档与引擎概览卡 -->
+                    <Border Style="{StaticResource ModernCard}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0" Margin="0,0,0,14">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="26" Height="26" CornerRadius="8" Background="#EEF0FF" Margin="0,0,9,0">
+                                        <Path Data="{StaticResource IconSparkles}" Fill="#5B6EF5" Width="14" Height="14" Stretch="Uniform"/>
+                                    </Border>
+                                    <TextBlock Text="当前引擎与模型配置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="一键配置引导" Style="{StaticResource SoftPillButton}" Click="SetupWizardBtn_Click" Margin="0,0,8,0"/>
+                                    <Button Content="热键与 OCR" Style="{StaticResource SoftPillButton}" Click="OpenOcrSettingsBtn_Click" Margin="0,0,8,0"/>
+                                    <Button Content="配置大模型" Style="{StaticResource PrimaryPillButton}" Click="OpenLlmSettingsBtn_Click"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="浮窗大模型方案" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="OfficeProfileCombo" SelectionChanged="OfficeProfileCombo_SelectionChanged" Padding="10,6"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="当前默认第一翻译源" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                                    <Border Background="{StaticResource AppSubSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="11,7">
+                                        <TextBlock x:Name="ActiveTranslatorStatus" Text="-" FontSize="13" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="当前 OCR 识别引擎" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                                    <Border Background="{StaticResource AppSubSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="11,7">
+                                        <TextBlock x:Name="ActiveOcrStatus" Text="-" FontSize="13" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 视图 2：游戏翻译库（Galgame 模式） -->
+            <Grid x:Name="GameLibraryView" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="游戏翻译库" FontSize="21" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                        <TextBlock Text="文字游戏与 Galgame 翻译管理：支持 Textractor Hook、MeCab 分词注音与上下文记忆。"
+                                   FontSize="13" Foreground="{StaticResource AppTextSecondaryBrush}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource SoftPillButton}" Click="AddNewGameBtn_Click" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconPlus}" Fill="#4F5DF2" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0"/>
+                                <TextBlock Text="添加游戏"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PrimaryPillButton}" Click="AutoStart_BtnClick">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconRocket}" Fill="White" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0"/>
+                                <TextBlock Text="自动识别运行中游戏"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <WrapPanel x:Name="GameLibraryPanel" Orientation="Horizontal"/>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- 视图 3：漫画阅读翻译 -->
+            <Grid x:Name="MangaView" Visibility="Collapsed">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="540">
+                    <Border Style="{StaticResource ModernCard}" Padding="28">
+                        <StackPanel>
+                            <Border Width="54" Height="54" CornerRadius="16" Background="{StaticResource HeroBannerBrush}" HorizontalAlignment="Left" Margin="0,0,0,14">
+                                <Path Data="{StaticResource IconBook}" Fill="#5B6EF5" Width="26" Height="26" Stretch="Uniform"/>
+                            </Border>
+                            <TextBlock Text="漫画阅读翻译器" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}"/>
+                            <TextBlock Text="支持日漫右开本翻页、滚轮缩放、进度记忆，以及整页气泡自动回填与译后页导出保存。"
+                                       FontSize="13.5" Foreground="{StaticResource AppTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,20"/>
+                            <Button Content="打开漫画翻译器" Style="{StaticResource PrimaryPillButton}" Padding="20,10" HorizontalAlignment="Left" Click="ComicTransBtn_Click"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ===== 添加游戏向导抽屉 ===== -->
+        <hc:Drawer Name="AddNewGameDrawer" ShowMode="Press" MaskCanClose="True" Dock="Top" Grid.ColumnSpan="2">
+            <Border Background="White" Padding="24" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="0,0,0,1">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="选择文本提取方式" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Style="{StaticResource PrimaryPillButton}" Content="{StaticResource BtnHookGuide}" Click="HookGuideBtn_Click" Height="44" Padding="20,0" Margin="0,0,12,0"/>
+                        <Button Style="{StaticResource SoftPillButton}" Content="{StaticResource BtnOCRGuide}" Click="OCRGuideBtn_Click" Height="44" Padding="20,0" Margin="0,0,12,0"/>
+                        <Button Style="{StaticResource SoftPillButton}" Content="{StaticResource BtnClipboardGuide}" Click="ClipboardGuideBtn_Click" Height="44" Padding="20,0"/>
+                    </StackPanel>
+                </StackPanel>
             </Border>
-        </StackPanel>
-
         </hc:Drawer>
 
-
-
-        <hc:Drawer Name="GameInfoDrawer" ShowMode="Press" MaskCanClose="True" Dock="Left">
-            <Border Background="{DynamicResource TranslateWindowBackground}" Width="300" BorderBrush="{DynamicResource BorderBrush}">
+        <!-- ===== 游戏详情抽屉 ===== -->
+        <hc:Drawer Name="GameInfoDrawer" ShowMode="Press" MaskCanClose="True" Dock="Right" Grid.ColumnSpan="2">
+            <Border Background="White" Width="320" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1,0,0,0" Padding="22">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="2*"></RowDefinition>
-                        <RowDefinition Height="3*"></RowDefinition>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0">
-                        <Button HorizontalAlignment="Right" Foreground="{DynamicResource PrimaryTextBrush}" Style="{StaticResource ButtonIcon}" hc:IconElement.Geometry="{StaticResource DeleteFillCircleGeometry}" Click="CloseDrawerBtn_Click"/>
+                        <Grid Margin="0,0,0,16">
+                            <TextBlock Text="游戏档案" FontSize="17" FontWeight="Bold" Foreground="{StaticResource AppTextPrimaryBrush}" VerticalAlignment="Center"/>
+                            <Button HorizontalAlignment="Right" Style="{StaticResource PopupIconButton}" Click="CloseDrawerBtn_Click">
+                                <Path Data="{StaticResource IconClose}" Fill="#64748B" Width="14" Height="14" Stretch="Uniform"/>
+                            </Button>
+                        </Grid>
 
-                        <TextBlock Name="GameNameTag" Margin="25,0,0,10" FontSize="15"/>
-                        <TextBlock Name="TransModeTag" Margin="25,0,0,10" FontSize="15"/>
-
+                        <Border Background="{StaticResource AppSubSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Name="GameNameTag" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AppTextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Name="TransModeTag" FontSize="12.5" Foreground="{StaticResource AppTextSecondaryBrush}"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <StackPanel Grid.Row="1">
-                        <Border Padding="30">
-                        <hc:ButtonGroup Orientation="Vertical">
-                            <Button Content="{StaticResource MainWindow_Drawer_Start}" Height="50" Margin="5" Foreground="White" Background="{DynamicResource SuccessBrush}" Click="StartBtn_Click"/>
-                            <Button Content="{StaticResource MainWindow_Drawer_LEStart}" Height="50" Margin="5" Foreground="White" Background="{DynamicResource InfoBrush}" Click="LEStartBtn_Click"/>
-                            <Button Content="{StaticResource MainWindow_Drawer_DeleteGame}" Height="50" Margin="5" Foreground="White" Background="{DynamicResource DangerBrush}" Click="DeleteGameBtn_Click"/>
-                            <Button Content="{StaticResource MainWindow_Drawer_UpdateName}" Height="50" Margin="5" Foreground="White" Background="{DynamicResource WarningBrush}" Click="UpdateNameBtn_Click"/>
-                        </hc:ButtonGroup>
-                        </Border>
-
+                        <Button Content="{StaticResource MainWindow_Drawer_Start}" Style="{StaticResource PrimaryPillButton}" Height="42" Margin="0,0,0,10" Click="StartBtn_Click"/>
+                        <Button Content="{StaticResource MainWindow_Drawer_LEStart}" Style="{StaticResource SoftPillButton}" Height="40" Margin="0,0,0,10" Click="LEStartBtn_Click"/>
+                        <Button Content="{StaticResource MainWindow_Drawer_UpdateName}" Style="{StaticResource SoftPillButton}" Height="40" Margin="0,0,0,10" Click="UpdateNameBtn_Click"/>
+                        <Button Content="{StaticResource MainWindow_Drawer_DeleteGame}" Height="40" Foreground="#DC2626" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" Style="{StaticResource SoftPillButton}" Click="DeleteGameBtn_Click"/>
                     </StackPanel>
-
                 </Grid>
             </Border>
         </hc:Drawer>
-        <hc:NotifyIcon Token="MisakaTranslator" x:Name="NotifyIconContextContent" Text="HandyControl" IsBlink="False" Visibility="Visible"  Icon="pack://application:,,,/MisakaTranslator-WPF;component/logo.ico">
+
+        <!-- ===== 现代系统托盘菜单 ===== -->
+        <hc:NotifyIcon Token="DddTranslator" x:Name="NotifyIconContextContent" Text="DDD截图·翻译助手" IsBlink="False" Visibility="Visible" Icon="pack://application:,,,/MisakaTranslator-WPF;component/logo.ico">
             <hc:NotifyIcon.ContextContent>
-                <Border CornerRadius="4" Margin="10" Background="{DynamicResource RegionBrush}" Effect="{StaticResource EffectShadow2}">
-                    <StackPanel VerticalAlignment="Center" Margin="16">
-                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal">
-                            <Button Click="ButtonPush_OnClick"  Command="hc:ControlCommands.PushMainWindow2Top" MinWidth="100" Content="打开主界面"/>
-                            <Button Command="hc:ControlCommands.ShutdownApp" Margin="16,0,0,0" MinWidth="100" Style="{StaticResource ButtonPrimary}" Content="退出"/>
+                <Grid Margin="8" Width="256">
+                    <Border CornerRadius="16" Background="White" Effect="{StaticResource PopupShadow}" IsHitTestVisible="False"/>
+                    <Border CornerRadius="16" Background="White" BorderBrush="#E5E8F7" BorderThickness="1" RenderOptions.ClearTypeHint="Enabled">
+                        <StackPanel Margin="12">
+                        <StackPanel Orientation="Horizontal" Margin="6,2,6,8">
+                            <Path Data="{StaticResource IconTranslate}" Fill="#5B6EF5" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0"/>
+                            <TextBlock Text="DDD截图·翻译助手" FontSize="12" FontWeight="SemiBold" Foreground="#5B6280"/>
                         </StackPanel>
-                    </StackPanel>
-                </Border>
+
+                        <Button Click="TraySnip_Click" Style="{StaticResource PopupIconButton}" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,1">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconSnip}" Fill="#4F6EF7" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0"/>
+                                    <TextBlock Text="多屏截图" Foreground="#1E2238" FontSize="12.5"/>
+                                </StackPanel>
+                                <TextBlock Text="F1" FontSize="11" FontFamily="Consolas" Foreground="#949BB8" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Click="TrayPin_Click" Style="{StaticResource PopupIconButton}" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,1">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconPin}" Fill="#10B981" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0"/>
+                                    <TextBlock Text="桌面贴图" Foreground="#1E2238" FontSize="12.5"/>
+                                </StackPanel>
+                                <TextBlock Text="F3" FontSize="11" FontFamily="Consolas" Foreground="#949BB8" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Click="TrayGlobalOcr_Click" Style="{StaticResource PopupIconButton}" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,1">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconTranslate}" Fill="#F59E0B" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0"/>
+                                    <TextBlock Text="截图翻译" Foreground="#1E2238" FontSize="12.5"/>
+                                </StackPanel>
+                                <TextBlock Text="Ctrl+Alt+Q" FontSize="10.5" FontFamily="Consolas" Foreground="#949BB8" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Button Click="TraySelectionTrans_Click" Style="{StaticResource PopupIconButton}" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,1">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconText}" Fill="#A855F7" Width="14" Height="14" Stretch="Uniform" Margin="0,0,8,0"/>
+                                    <TextBlock Text="划词 / 剪贴板翻译" Foreground="#1E2238" FontSize="12.5"/>
+                                </StackPanel>
+                                <TextBlock Text="Alt+D" FontSize="11" FontFamily="Consolas" Foreground="#949BB8" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
+
+                        <Border Height="1" Background="#ECEFFA" Margin="4,8"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Click="ButtonPush_OnClick" Style="{StaticResource SoftPillButton}" Content="打开主界面"/>
+                            <Button Grid.Column="2" Click="TrayExit_Click" Style="{StaticResource PrimaryPillButton}" Padding="14,6" Content="退出"/>
+                        </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </hc:NotifyIcon.ContextContent>
             <hc:Interaction.Triggers>
                 <hc:EventTrigger EventName="Click">
-                    <hc:EventToCommand Command="hc:ControlCommands.PushMainWindow2Top"/>
-                </hc:EventTrigger>
-                <hc:EventTrigger EventName="MouseDoubleClick">
-                    <hc:EventToCommand Command="{Binding MouseCmd}" CommandParameter="MouseDoubleClick"/>
+                    <hc:InvokeCommandAction Command="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=ShowMainCommand}"/>
                 </hc:EventTrigger>
             </hc:Interaction.Triggers>
         </hc:NotifyIcon>
     </Grid>
-
 </Window>

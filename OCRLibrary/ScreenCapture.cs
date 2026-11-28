@@ -119,20 +119,44 @@ namespace OCRLibrary
         }
 
         /// <summary>
-        /// 全屏截屏
+        /// 获取全部显示器组成的虚拟桌面边界（物理像素）
+        /// </summary>
+        public static Rectangle GetVirtualScreenBounds()
+        {
+            return SystemInformation.VirtualScreen;
+        }
+
+        /// <summary>
+        /// 截取全部显示器组成的虚拟桌面，并返回其虚拟桌面原点与尺寸
+        /// </summary>
+        public static Bitmap GetVirtualScreen(out Rectangle virtualBounds)
+        {
+            virtualBounds = SystemInformation.VirtualScreen;
+            Bitmap bitmap = new Bitmap(virtualBounds.Width, virtualBounds.Height);
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.Clear(Color.Black);
+                foreach (var screen in Screen.AllScreens)
+                {
+                    var b = screen.Bounds;
+                    graphics.CopyFromScreen(
+                        b.Left,
+                        b.Top,
+                        b.Left - virtualBounds.Left,
+                        b.Top - virtualBounds.Top,
+                        b.Size);
+                }
+            }
+            return bitmap;
+        }
+
+        /// <summary>
+        /// 全屏截屏（多屏虚拟桌面）
         /// </summary>
         /// <returns></returns>
         public static Bitmap GetAllWindow()
         {
-            int w = Screen.PrimaryScreen.Bounds.Width;
-            int h = Screen.PrimaryScreen.Bounds.Height;
-
-            Bitmap bitmap = new Bitmap(w, h);
-            Graphics graphics = Graphics.FromImage(bitmap);
-            graphics.CopyFromScreen(0, 0, 0, 0, new Size(w, h));
-            graphics.Dispose();
-
-            return bitmap;
+            return GetVirtualScreen(out _);
         }
     }
 }

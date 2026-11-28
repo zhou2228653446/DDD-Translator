@@ -30,7 +30,23 @@ namespace MisakaTranslator_WPF.SettingsPages
             OCRSourceCombox.ItemsSource = OCRCommon.GetOCRList();
 
             OCRSourceCombox.SelectedValue = Common.appSettings.OCRsource;
+            UseVisionLlmCheckBox.IsChecked = Common.appSettings.UseVisionLlm;
             OCRHotKeyBox.Text = Common.appSettings.GlobalOCRHotkey;
+            SnipHotKeyBox.Text = Common.appSettings.SnipHotkey;
+            PinHotKeyBox.Text = Common.appSettings.PinHotkey;
+            SelectionHotKeyBox.Text = Common.appSettings.SelectionTransHotkey;
+            SnipIgnoreBox.Text = Common.appSettings.SnipIgnoreProcesses ?? "";
+
+            foreach (ComboBoxItem item in BackfillModeCombo.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), Common.appSettings.DesktopBackfillMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    BackfillModeCombo.SelectedItem = item;
+                    break;
+                }
+            }
+            if (BackfillModeCombo.SelectedItem == null && BackfillModeCombo.Items.Count > 1)
+                BackfillModeCombo.SelectedIndex = 1;
 
             Langlist = ImageProcFunc.lstOCRLang.Keys.ToList();
             OCRLangCombox.ItemsSource = Langlist;
@@ -47,16 +63,62 @@ namespace MisakaTranslator_WPF.SettingsPages
         private void OCRsourceCombox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             Common.appSettings.OCRsource = (string)OCRSourceCombox.SelectedValue;
+            MainWindow.Instance?.RefreshWorkbenchStatus();
+        }
+
+        private void UseVisionLlmCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            Common.appSettings.UseVisionLlm = UseVisionLlmCheckBox.IsChecked == true;
+            MainWindow.Instance?.RefreshWorkbenchStatus();
         }
 
         private void OCRHotKeyBox_KeyDown(object sender, KeyEventArgs e1)
         {
-            System.Windows.Forms.KeyEventArgs e = ToWinforms(e1);
-            StringBuilder keyValue = new StringBuilder
-            {
-                Length = 0
-            };
-            keyValue.Append("");
+            string val = FormatHotkey(e1);
+            ((TextBox)sender).Text = val;
+            Common.appSettings.GlobalOCRHotkey = val;
+            MainWindow.Instance?.ReloadGlobalHotKeys();
+            MainWindow.Instance?.RefreshWorkbenchStatus();
+            e1.Handled = true;
+        }
+
+        private void SnipHotKeyBox_KeyDown(object sender, KeyEventArgs e1)
+        {
+            string val = FormatHotkey(e1);
+            ((TextBox)sender).Text = val;
+            Common.appSettings.SnipHotkey = val;
+            MainWindow.Instance?.ReloadGlobalHotKeys();
+            MainWindow.Instance?.RefreshWorkbenchStatus();
+            e1.Handled = true;
+        }
+
+        private void PinHotKeyBox_KeyDown(object sender, KeyEventArgs e1)
+        {
+            string val = FormatHotkey(e1);
+            ((TextBox)sender).Text = val;
+            Common.appSettings.PinHotkey = val;
+            MainWindow.Instance?.ReloadGlobalHotKeys();
+            MainWindow.Instance?.RefreshWorkbenchStatus();
+            e1.Handled = true;
+        }
+
+        private void SelectionHotKeyBox_KeyDown(object sender, KeyEventArgs e1)
+        {
+            string val = FormatHotkey(e1);
+            ((TextBox)sender).Text = val;
+            Common.appSettings.SelectionTransHotkey = val;
+            MainWindow.Instance?.ReloadGlobalHotKeys();
+            MainWindow.Instance?.RefreshWorkbenchStatus();
+            e1.Handled = true;
+        }
+
+        internal static string FormatHotkey(KeyEventArgs e1)
+        {
+            var e = ToWinforms(e1);
+            if (e.KeyCode == System.Windows.Forms.Keys.Back || e.KeyCode == System.Windows.Forms.Keys.Delete)
+                return string.Empty;
+
+            var keyValue = new StringBuilder();
             if (e.Modifiers != 0)
             {
                 if (e.Control)
@@ -68,18 +130,15 @@ namespace MisakaTranslator_WPF.SettingsPages
             }
             if ((e.KeyValue >= 33 && e.KeyValue <= 40)
                 || (e.KeyValue >= 65 && e.KeyValue <= 90)
-                || //a-z/A-Z
-                (e.KeyValue >= 112 && e.KeyValue <= 123)) //F1-F12
+                || (e.KeyValue >= 112 && e.KeyValue <= 123))
             {
                 keyValue.Append(e.KeyCode);
             }
-            else if ((e.KeyValue >= 48 && e.KeyValue <= 57)) //0-9
+            else if (e.KeyValue >= 48 && e.KeyValue <= 57)
             {
                 keyValue.Append(e.KeyCode.ToString().Substring(1));
             }
-            ((TextBox)sender).Text = keyValue.ToString();
-
-            Common.appSettings.GlobalOCRHotkey = OCRHotKeyBox.Text;
+            return keyValue.ToString();
         }
 
         /// <summary>
@@ -125,6 +184,17 @@ namespace MisakaTranslator_WPF.SettingsPages
         private void OCRLangCombox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             Common.appSettings.GlobalOCRLang = ImageProcFunc.lstOCRLang[Langlist[OCRLangCombox.SelectedIndex]];
+        }
+
+        private void BackfillModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (BackfillModeCombo.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+                Common.appSettings.DesktopBackfillMode = tag;
+        }
+
+        private void SnipIgnoreBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            Common.appSettings.SnipIgnoreProcesses = SnipIgnoreBox.Text ?? "";
         }
     }
 }

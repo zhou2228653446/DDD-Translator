@@ -1,16 +1,11 @@
 <h1 align="center">
-  MisakaTranslator 御坂翻译器
-  <br>
+  DDD截图·翻译助手 (DDD Translator)
 </h1>
 
 <p align="center">
-  <b>Galgame/文字游戏/漫画多语种实时机翻工具</b>
+  <b>集成专业截图贴图、取色标注、OCR 原图译文回填、大模型/多引擎实时翻译与游戏 Hook 的 Windows 桌面工具</b>
   <br>
-  <b>开源 | 高效 | 易用</b>
-  <br>
-  <img src="https://github.com/hanmin0822/MisakaTranslator/workflows/CI/badge.svg" alt="CI">
-  <br>
-  <br>
+  <b>单文件绿色便携（~14.5 MB） | .NET Framework 4.7.2 | GPL-3.0</b>
 </p>
 
 <p align="center">
@@ -18,96 +13,56 @@
   <a href="/README_EN.md">English</a>
 </p>
 
-~~MisakaTranslator的名字由来是因为本软件连接到了一万多名御坂妹妹所组成的『御坂网络』，利用其强大的计算能力来提供实时可靠的翻译（误）~~
+> 本项目基于开源项目 [hanmin0822/MisakaTranslator](https://github.com/hanmin0822/MisakaTranslator) 深度重构与持续演进（原上游已停更），定位升级为集**日常效率截图贴图**与**跨语言实时翻译 / 原图译文回填**于一体的 Windows 桌面助手。
 
-[MisakaTranslator相关文件下载地址](https://blog.csdn.net/hanmin822/article/details/119796334)
+---
 
-[测试版演示视频](https://www.bilibili.com/video/av94082641)
+## 核心特性
 
-[2.0版本教程](https://www.bilibili.com/video/BV1Qt4y11713)
+### 1. 专业截图、标注与取色
+* **智能窗口与 UI 节点捕捉**：自动识别桌面窗口与 UI 元素层级，滚轮一键切换父/子容器探测深度。
+* **完整标注工具链**：支持矩形、椭圆、箭头、画笔、马克笔（Highlighter）、马赛克、高斯模糊、文字、序号步进标记，支持撤销/重做及二次选中、拖拽移动、样式修改、`Ctrl+拖拽` 复制与 `Delete` 删除。
+* **高级选区操控**：支持圆角透明截图（保留真实 Alpha 通道）、历史选区回放（`,` / `.` 或 `<` / `>`）、比例锁定（`A` 切换自由 / `1:1` / `16:9` / `4:3`，`Shift` 拖拽正方形）、手工输入像素宽高（点击尺寸徽章或 `F2`）、原地刷新截取（`F5` / `Ctrl+F5` 延迟 3 秒）。
+* **像素级取色与解码**：实时十字放大镜吸管取色；自动识别并解码截图内的二维码与条形码（基于 ZXing.Net）。
+* **便捷导出与防误触**：支持真透明 PNG 与文件对象复制（`Ctrl+Alt+C` FileDrop）；支持配置全屏/游戏忽略进程名单，避免游戏内误触全局热键。
 
-## 软件功能及特点
+### 2. 贴图与多贴图协同
+* **桌面置顶贴图（PinWindow）**：支持自由缩放、透明度调节、局部裁剪、缩略图折叠/展开（`M`）以及 `White` / `Transparent` / `Checker`（棋盘格）/ `Dark` 四种查看底色。
+* **多贴图编排**：支持 `Ctrl+Click` 多选、`Ctrl+A` 全选，同步联动平移、左对齐/顶对齐、水平均匀分布、网格平铺、批量透明度与批量关闭，以及 `H` 键 Solo 独奏模式（隐藏其他贴图与无损恢复）。
 
-* 兼容性强：支持`Hook+OCR`两种方式提取游戏文本，能适配绝大多数游戏
-* 可离线：支持完全离线工作(`Hook模块离线、可选的Tesseract-OCR模块离线、三种离线翻译API`)
-* 高度可拓展的文本修复：针对Hook提取到的重复文本提供多种去重方式
-* 提供更好体验的在线API：提供多种在线API(`百度OCR+多种在线翻译API+多种公共接口翻译`)
-* 更高的OCR精度：支持在提交OCR前对图片进行预处理（多种处理方法）
-* 分词及字典：支持Mecab分词和字典功能，可针对单词进行查询
-* 翻译优化系统：支持人名地名预翻译，提高翻译质量，这个系统正在被不断完善
-* 人工翻译系统：支持用户自己定义语句翻译并生成人工翻译文件以供分享
-* TTS语音发音：支持朗读句子和单词
-* 漫画翻译：更友好、准确的漫画翻译
-* 高效：使用C#开发，程序效率较使用Python开发的VNR要高
-* 易用：UI亲切，易上手，有详细教程
-* ~~更多功能，正在开发~~ 本项目目前处于维护状态，不会添加新功能
+### 3. OCR、原图译文回填与漫画辅助
+* **多 OCR 引擎**：内置 **Windows OCR**、可选离线 **TesseractOCR** 以及在线 OCR；保留高精度字块边界、对齐方式与字号信息。
+* **智能原图回填（Backfill）**：结合采样背景色修补、区域背景重绘、字体大小与对齐方式自适应拟合，将译文自然回填至原图对应位置并直接贴图对照。
+* **漫画翻译阅读**：支持键盘翻页、右开本模式、`Ctrl+滚轮` 缩放、页码指示、预加载缓存与阅读位置记忆。
+
+### 4. 大模型（LLM）与传统多引擎翻译
+* **多大模型接入**：内置 LLM 服务架构（支持 OpenAI 兼容接口与 Anthropic 接口、多 Profile 管理、流式响应与模型目录配置）。
+* **丰富传统引擎与游戏 Hook**：兼容原有各类在线/离线翻译引擎、MeCab 分词词典、Textractor 游戏文本 Hook 抓取、SQL 参数化游戏库与可配置文本修复/语音朗读（TTS）。
+
+### 5. 单文件绿色打包
+* 基于 `net472` 采用嵌入式压缩资源与启动期动态加载方案（[EmbeddedRuntimeLoader.cs](MisakaTranslator-WPF/EmbeddedRuntimeLoader.cs)），无需额外随身携带大量 DLL 目录，直接拷贝生成的单个 `DDD截图·翻译助手.exe`（约 14.5 MB）即可在安装有 .NET Framework 4.7.2+ 的 Windows 10/11 上运行。
+
+---
 
 ## 从源码构建
 
-* 本项目的目标框架为4.7.2
-* KeyboardMouseMonitor为VC项目，如不想构建可去掉，之后复制lib
-* **其余二进制依赖需在构建完成后手动从已Release的包中复制lib文件夹**
-* Actions的artifact为nightly build，也不含lib
-* 如果想用Tesseract4，复制tessdata文件夹
+* **运行库 / SDK**：需要 .NET SDK 搭配 `.NET Framework 4.7.2` 开发包（Windows）。
+* **编译与打包 Release 单文件**：
 
-## 帮助开发者
+```powershell
+dotnet build MisakaTranslator-WPF/MisakaTranslator-WPF.csproj -c Release -f net472
+```
 
-如果您对这个项目感兴趣，想提供任何帮助，欢迎联系作者。
+* 编译完成后，单一可执行文件会输出到 `MisakaTranslator-WPF/bin/Release/net472/publish/DDD截图·翻译助手.exe`。
+* 如需使用离线 **TesseractOCR**，请将对应 `.traineddata` 语言包放在可执行文件同级的 `tessdata/` 目录；如需自定义 Python 修复插件，请保留同级 `textRepairPlugins/` 目录。
 
-E-Mail/QQ:512240272@qq.com
+---
 
-## 本项目所使用到的其他开源项目
+## 致谢与上游项目
 
-* [lgztx96/texthost](https://github.com/lgztx96/texthost)
-* [Artikash/Textractor](https://github.com/Artikash/Textractor)
-* 其他参见[Dependencies](https://github.com/hanmin0822/MisakaTranslator/network/dependencies)
+本项目继承自 **MisakaTranslator**（GPL-3.0），感谢原项目作者与所有贡献者，以及以下开源组件：
 
-## 本项目开发过程中使用到的重要参考文献
-
-* [C#调用多种翻译API和使用Textractor提取文本](https://www.lgztx.com/)
-* [C#图像处理(二值化,灰阶)](https://blog.csdn.net/chaoguodong/article/details/7877312)
-* [C#中使用全局键盘鼠标钩子](https://www.cnblogs.com/CJSTONE/p/4961865.html)
-
-## 项目团队成员
-
-* 画师-[洛奚](https://www.pixiv.net/users/13495987)
-* 官网制作-[Disviel](https://github.com/Disviel)
-* 人设&画师-[百川行](https://www.pixiv.net/users/17591894)
-* 合作开发者-[unlsycn](https://github.com/HumphreyDotSln)
-* 合作开发者-[tpxxn](https://github.com/tpxxn)
-* 合作开发者-[imba-tjd](https://github.com/imba-tjd)
-
-## MisakaProject
-
-MisakaProject是基于MisakaTranslator或辅助其功能所开发的一切项目的集合。
-
-如果您有意将自己的相关类型项目加入到MisakaProject中，请联系作者。
-
-* [jsc723/MisakaPatcher](https://github.com/jsc723/MisakaPatcher)
-
-MisakaPatcher添加了对外挂汉化补丁的支持，因此本工具更适合喜欢人工翻译的玩家，也为解包封包遇到困难的汉化人员提供了另一种发布汉化的途径。
-
-* [hanmin0822/MisakaHookFinder](https://github.com/hanmin0822/MisakaHookFinder)
-
-MisakaHookFinder适用于部分游戏无法使用此翻译器直接得到文本Hook方法的场合，用户可以通过它自行搜索得到Hook特殊码或直接使用其获取源文本，同时也支持剪贴板输出原文。
-
-## 贡献者名单
-
-感谢所有对本项目开发提供帮助的人！
-
-* 提供软件的英语版本翻译-[Words](https://github.com/CPCer)
-* 多次提供作者开发上的帮助-[lgztx96](https://github.com/lgztx96)
-* [点此查看其他的贡献者名单](https://github.com/hanmin0822/MisakaTranslator/blob/master/THANKLIST.MD)
-
-## 作出贡献
-
-如果您想为本项目作出贡献，请参阅[贡献指南](https://github.com/hanmin0822/MisakaTranslator/blob/master/CONTRIBUTING.md)
-
-## 其他注意
-
-软件开发过程中使用到部分网络素材，如果侵犯到您的权益，请第一时间联系作者删除，谢谢！
-
-## 友情链接
-
-[HumiHumi](https://humihumi.co.jp/)
-
+* [hanmin0822/MisakaTranslator](https://github.com/hanmin0822/MisakaTranslator)
+* [HandyOrg/HandyControl](https://github.com/HandyOrg/HandyControl) · [micjahn/ZXing.Net](https://github.com/micjahn/ZXing.Net) · [aloneguid/config](https://github.com/aloneguid/config)
+* [Artikash/Textractor](https://github.com/Artikash/Textractor) · [lgztx96/texthost](https://github.com/lgztx96/texthost)
+* [charlesw/tesseract](https://github.com/charlesw/tesseract/) · [kekyo/MeCab.DotNet](https://github.com/kekyo/MeCab.DotNet)

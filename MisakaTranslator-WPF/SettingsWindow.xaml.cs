@@ -29,6 +29,33 @@ namespace MisakaTranslator_WPF
         {
             Hide();
             e.Cancel = true;
+            MainWindow.Instance?.RefreshWorkbenchStatus();
+        }
+
+        public void SelectSection(string key)
+        {
+            if (key == "Llm")
+            {
+                MenuLlmItem.IsSelected = true;
+                SettingFrame.Navigate(new Uri("SettingsPages/TranslatorPages/LlmTransSettingsPage.xaml", UriKind.Relative));
+            }
+            else if (key == "OCRGeneral")
+            {
+                MenuOcrGeneralItem.IsSelected = true;
+                SettingFrame.Navigate(new Uri("SettingsPages/OCRPages/OCRGeneralSettingsPage.xaml", UriKind.Relative));
+            }
+        }
+
+        private void OpenSetupWizardBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (MainWindow.Instance != null)
+            {
+                MainWindow.Instance.OpenSetupWizard();
+            }
+            else
+            {
+                new SetupWizardWindow { Owner = this }.Show();
+            }
         }
 
         private void Item_About_Selected(object sender, RoutedEventArgs e)
@@ -59,6 +86,11 @@ namespace MisakaTranslator_WPF
         private void Item_AzureOpenAITrans_Selected(object sender, RoutedEventArgs e)
         {
             this.SettingFrame.Navigate(new Uri("SettingsPages/TranslatorPages/AzureOpenAITransSettingsPage.xaml", UriKind.Relative));
+        }
+
+        private void Item_LlmTrans_Selected(object sender, RoutedEventArgs e)
+        {
+            this.SettingFrame.Navigate(new Uri("SettingsPages/TranslatorPages/LlmTransSettingsPage.xaml", UriKind.Relative));
         }
 
         private void Item_FYJTrans_Selected(object sender, RoutedEventArgs e)

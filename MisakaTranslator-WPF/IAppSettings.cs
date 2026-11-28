@@ -9,6 +9,9 @@ namespace MisakaTranslator_WPF
 {
     public interface IAppSettings
     {
+        [Option(Alias = "Software.SetupGuideCompleted", DefaultValue = false)]
+        bool SetupGuideCompleted { get; set; }
+
         [Option(Alias = "Software.OnCloseMainWindow", DefaultValue = "Exit")]
         string OnClickCloseButton
         {
@@ -219,7 +222,7 @@ namespace MisakaTranslator_WPF
             set;
         }
 
-        [Option(Alias = "OCR_All.OCRsource", DefaultValue = "BaiduOCR")]
+        [Option(Alias = "OCR_All.OCRsource", DefaultValue = "WindowsOCR")]
         string OCRsource
         {
             get;
@@ -228,6 +231,62 @@ namespace MisakaTranslator_WPF
 
         [Option(Alias = "OCR_All.GlobalOCRHotkey", DefaultValue = "Ctrl + Alt + Q")]
         string GlobalOCRHotkey
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.SnipHotkey", DefaultValue = "F1")]
+        string SnipHotkey
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.PinHotkey", DefaultValue = "F3")]
+        string PinHotkey
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.SelectionTransHotkey", DefaultValue = "Alt + D")]
+        string SelectionTransHotkey
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.SilentTrayStart", DefaultValue = false)]
+        bool SilentTrayStart
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.OfficeLlmProfile", DefaultValue = "")]
+        string OfficeLlmProfile
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.UseVisionLlm", DefaultValue = true)]
+        bool UseVisionLlm
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.BackfillMode", DefaultValue = "VlmMulti")]
+        string DesktopBackfillMode
+        {
+            get;
+            set;
+        }
+
+        [Option(Alias = "Desktop.SnipIgnoreProcesses", DefaultValue = "")]
+        string SnipIgnoreProcesses
         {
             get;
             set;

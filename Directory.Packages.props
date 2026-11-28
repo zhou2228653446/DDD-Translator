@@ -25,6 +25,7 @@
     <PackageVersion Include="SQLitePCLRaw.provider.winsqlite3" Version="2.1.4" />
     <PackageVersion Include="System.Speech" Version="7.0.0"/>
     <PackageVersion Include="System.Text.Json" Version="7.0.1" />
+    <PackageVersion Include="ZXing.Net" Version="0.16.9" />
   </ItemGroup>
 
 </Project>

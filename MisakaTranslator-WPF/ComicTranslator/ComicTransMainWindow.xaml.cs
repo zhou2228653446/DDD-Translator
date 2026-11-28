@@ -51,6 +51,11 @@ namespace MisakaTranslator_WPF.ComicTranslator
 
         private bool realSizeMode = true; //当前显示模式（与 RealsizeTBtn 同步）
 
+        // 漫画回填缓存（当前页原图与译后图）
+        private readonly Dictionary<int, Bitmap> _backfilledBitmaps = new Dictionary<int, Bitmap>();
+        private readonly Dictionary<int, BitmapSource> _backfilledSources = new Dictionary<int, BitmapSource>();
+        private bool _showingBackfill = true;
+
         private ITranslator _translator1; //第一翻译源
         private ITranslator _translator2; //第二翻译源
 
@@ -458,7 +463,10 @@ namespace MisakaTranslator_WPF.ComicTranslator
                 return;
             }
 
-            sourceComicImg.Source = frame;
+            sourceComicImg.Source = (_showingBackfill && _backfilledSources.TryGetValue(CurrentPos, out var bfSrc))
+                ? bfSrc
+                : frame;
+            UpdateBackfillButtonsState();
 
             //异常隔离：个别损坏图片宽高读取失败不应中断翻页
             try {
@@ -538,6 +546,152 @@ namespace MisakaTranslator_WPF.ComicTranslator
                     TransText = transTextBox.Text
                 });
             }
+        }
+
+        private void UpdateBackfillButtonsState()
+        {
+            bool hasBackfill = _backfilledSources.ContainsKey(CurrentPos);
+            ComicToggleViewBtn.IsEnabled = hasBackfill;
+            ComicExportImgBtn.IsEnabled = hasBackfill;
+            if (hasBackfill)
+                ComicToggleViewBtn.Content = _showingBackfill ? "看原图" : "看译图";
+            else
+                ComicToggleViewBtn.Content = "原图 / 译图";
+        }
+
+        private void ApplyBackfillResultForCurrentPage(Bitmap renderedBmp)
+        {
+            if (_backfilledBitmaps.TryGetValue(CurrentPos, out var old))
+                old.Dispose();
+            _backfilledBitmaps[CurrentPos] = renderedBmp;
+            var src = PinWindow.ConvertToBitmapSource(renderedBmp);
+            _backfilledSources[CurrentPos] = src;
+            _showingBackfill = true;
+            sourceComicImg.Source = src;
+            UpdateBackfillButtonsState();
+        }
+
+        private void BackfillSingleBoxBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (ComicImgList == null || ComicImgList.Count == 0) return;
+            string trans = transTextBox.Text?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(trans))
+            {
+                HandyControl.Controls.Growl.Warning("请先翻译出右侧译文后再回填");
+                return;
+            }
+
+            var normRect = NormalizeSelectRect();
+            if (normRect.Width < 8 || normRect.Height < 8)
+            {
+                HandyControl.Controls.Growl.Warning("请先在左侧漫画图上框选气泡区域");
+                return;
+            }
+
+            using var baseBmp = _backfilledBitmaps.TryGetValue(CurrentPos, out var existing)
+                ? new Bitmap(existing)
+                : new Bitmap(GetImgFullPath(CurrentPos));
+
+            double sx = sourceComicImg.ActualWidth > 0 ? baseBmp.Width / sourceComicImg.ActualWidth : 1.0;
+            double sy = sourceComicImg.ActualHeight > 0 ? baseBmp.Height / sourceComicImg.ActualHeight : 1.0;
+            var pxRect = new System.Drawing.Rectangle(
+                Math.Max(0, (int)Math.Round(normRect.X * sx)),
+                Math.Max(0, (int)Math.Round(normRect.Y * sy)),
+                Math.Max(8, (int)Math.Round(normRect.Width * sx)),
+                Math.Max(8, (int)Math.Round(normRect.Height * sy)));
+            pxRect.Intersect(new System.Drawing.Rectangle(0, 0, baseBmp.Width, baseBmp.Height));
+
+            // 若框内是“翻译一：...\n翻译二：...”格式，优先取第一行译文
+            string cleanTrans = trans;
+            if (cleanTrans.StartsWith("翻译一："))
+            {
+                int nl = cleanTrans.IndexOf('\n');
+                cleanTrans = (nl > 0 ? cleanTrans.Substring(4, nl - 4) : cleanTrans.Substring(4)).Trim();
+            }
+
+            var block = new OcrTextBlock { Bounds = pxRect, Text = sourceTextBox.Text, TranslatedText = cleanTrans };
+            var rendered = ImageBackfillService.RenderBlocks(baseBmp, new[] { block });
+            ApplyBackfillResultForCurrentPage(rendered);
+            AddOcrRectBtn_Click(sender, e);
+        }
+
+        private System.Drawing.Rectangle NormalizeSelectRect()
+        {
+            int x = selectRect.Width < 0 ? selectRect.X + selectRect.Width : selectRect.X;
+            int y = selectRect.Height < 0 ? selectRect.Y + selectRect.Height : selectRect.Y;
+            int w = Math.Abs(selectRect.Width);
+            int h = Math.Abs(selectRect.Height);
+            return new System.Drawing.Rectangle(x, y, w, h);
+        }
+
+        private async void ComicFullBackfillBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (ComicImgList == null || ComicImgList.Count == 0) return;
+            string modeTag = (ComicBackfillModeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "VlmMulti";
+            var mode = ImageBackfillService.ParseMode(modeTag);
+
+            ComicFullBackfillBtn.IsEnabled = false;
+            ComicFullBackfillBtn.Content = "回填中…";
+
+            try
+            {
+                using var pageBmp = new Bitmap(GetImgFullPath(CurrentPos));
+                var res = await ImageBackfillService.ExecuteAsync(
+                    pageBmp,
+                    mode,
+                    string.IsNullOrWhiteSpace(SrcLang) ? "jp" : SrcLang,
+                    string.IsNullOrWhiteSpace(DstLang) ? "zh" : DstLang);
+
+                if (res.Ok && res.RenderedBitmap != null)
+                {
+                    ApplyBackfillResultForCurrentPage(res.RenderedBitmap);
+                    foreach (var b in res.Blocks)
+                    {
+                        lstData.Add(new ComicTransData
+                        {
+                            Pos = $"{CurrentPos},{b.Bounds.Left},{b.Bounds.Top},{b.Bounds.Width},{b.Bounds.Height}",
+                            SourceText = b.Text,
+                            TransText = b.TranslatedText
+                        });
+                    }
+                    HandyControl.Controls.Growl.Success(res.Message);
+                }
+                else
+                {
+                    HandyControl.Controls.Growl.Warning(res.Message);
+                }
+            }
+            finally
+            {
+                ComicFullBackfillBtn.IsEnabled = true;
+                ComicFullBackfillBtn.Content = "整页回填";
+            }
+        }
+
+        private void ComicToggleViewBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_backfilledSources.TryGetValue(CurrentPos, out var bfSrc)) return;
+            _showingBackfill = !_showingBackfill;
+            if (_showingBackfill)
+            {
+                sourceComicImg.Source = bfSrc;
+            }
+            else
+            {
+                string path = GetImgFullPath(CurrentPos);
+                if (preloadCache.TryGetValue(path, out var orig))
+                    sourceComicImg.Source = orig;
+                else
+                    sourceComicImg.Source = DecodeFrame(path);
+            }
+            UpdateBackfillButtonsState();
+        }
+
+        private void ComicExportImgBtn_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_backfilledBitmaps.TryGetValue(CurrentPos, out var bmp)) return;
+            if (PinWindow.SaveBitmapWithDialog(bmp, $"ComicPage_{CurrentPos + 1}"))
+                HandyControl.Controls.Growl.Success("译后漫画页已保存");
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -620,6 +774,10 @@ namespace MisakaTranslator_WPF.ComicTranslator
         private void Window_Closing(object sender, CancelEventArgs e)
         {
             SaveReadingProgress(); //关闭前兜底保存阅读位置
+            foreach (var bmp in _backfilledBitmaps.Values)
+                bmp.Dispose();
+            _backfilledBitmaps.Clear();
+            _backfilledSources.Clear();
             if (lstData.Count != 0) {
                 if (MessageBox.Show(Application.Current.Resources["ComicTransMainWindow_IsSaveRes"].ToString(), Application.Current.Resources["MessageBox_Ask"].ToString(), MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 {

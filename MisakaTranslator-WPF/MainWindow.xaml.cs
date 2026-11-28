@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,18 +20,39 @@ namespace MisakaTranslator_WPF {
         private List<GameInfo> gameInfoList;
         private int gid; //当前选中的顺序，并非游戏ID
         private IntPtr hwnd;
+        private bool _gameLibraryLoaded;
+        private bool _updateChecked;
+        private bool _isForceClosing;
+        private readonly bool _isSilentStart;
+
+        public System.Windows.Input.ICommand ShowMainCommand { get; }
 
         public static MainWindow Instance { get; set; }
 
         public MainWindow() {
             Instance = this;
             Common.mainWin = this;
+            ShowMainCommand = new SimpleRelayCommand(ShowMainWindow);
 
             var settings = new ConfigurationBuilder<IAppSettings>().UseIniFile("settings/settings.ini").Build();
             InitializeLanguage();
+            _isSilentStart = Common.appSettings.SilentTrayStart ||
+                             Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--silent", StringComparison.OrdinalIgnoreCase));
+
             InitializeComponent();
             Initialize(settings);
             GrowlDisableSwitch();
+
+            if (_isSilentStart) {
+                ShowActivated = false;
+                ShowInTaskbar = false;
+                Opacity = 0;
+                Loaded += (_, _) => {
+                    Visibility = Visibility.Collapsed;
+                    Opacity = 1;
+                    ShowInTaskbar = true;
+                };
+            }
 
             //注册全局OCR热键
             this.SourceInitialized += new EventHandler(MainWindow_SourceInitialized);
@@ -52,82 +74,245 @@ namespace MisakaTranslator_WPF {
             Common.GlobalOCR();
         }
 
+        public void SnipHotKeyCallBack() {
+            Common.StartSnip();
+        }
+
+        public void PinHotKeyCallBack() {
+            Common.PinFromClipboard();
+        }
+
+        public async void SelectionHotKeyCallBack() {
+            await Common.TranslateSelectionAsync();
+        }
+
+        public void ReloadGlobalHotKeys() {
+            if (hwnd == IntPtr.Zero || Common.GlobalOCRHotKey == null) return;
+            Common.GlobalOCRHotKey.UnRegisterAll(hwnd);
+            if (!string.IsNullOrWhiteSpace(Common.appSettings.GlobalOCRHotkey) &&
+                !Common.GlobalOCRHotKey.RegisterHotKeyByStr(Common.appSettings.GlobalOCRHotkey, hwnd, CallBack)) {
+                Growl.ErrorGlobal(Application.Current.Resources["MainWindow_GlobalOCRError_Hint"].ToString());
+            }
+            if (!string.IsNullOrWhiteSpace(Common.appSettings.SnipHotkey)) {
+                Common.GlobalOCRHotKey.RegisterHotKeyByStr(Common.appSettings.SnipHotkey, hwnd, SnipHotKeyCallBack);
+            }
+            if (!string.IsNullOrWhiteSpace(Common.appSettings.PinHotkey)) {
+                Common.GlobalOCRHotKey.RegisterHotKeyByStr(Common.appSettings.PinHotkey, hwnd, PinHotKeyCallBack);
+            }
+            if (!string.IsNullOrWhiteSpace(Common.appSettings.SelectionTransHotkey)) {
+                Common.GlobalOCRHotKey.RegisterHotKeyByStr(Common.appSettings.SelectionTransHotkey, hwnd, SelectionHotKeyCallBack);
+            }
+        }
+
         private void Initialize(IAppSettings settings) {
             this.Resources["Foreground"] = (SolidColorBrush)(new BrushConverter().ConvertFrom(settings.ForegroundHex));
-            gameInfoList = GameLibraryHelper.GetAllGameLibrary();
             Common.repairSettings = new ConfigurationBuilder<IRepeatRepairSettings>().UseIniFile(Environment.CurrentDirectory + "\\settings\\RepairSettings.ini").Build();
-            GameLibraryPanel_Init();
+            RefreshWorkbenchStatus();
+            if (!_isSilentStart) {
+                EnsureGameLibraryLoaded();
+            }
             //先初始化这两个语言，用于全局OCR识别
             Common.UsingDstLang = "zh";
             Common.UsingSrcLang = "jp";
         }
 
+        private bool _refreshingStatus;
+        public void RefreshWorkbenchStatus() {
+            if (CardSnipKeyText == null) return;
+            _refreshingStatus = true;
+            try {
+                CardSnipKeyText.Text = string.IsNullOrWhiteSpace(Common.appSettings.SnipHotkey) ? "未绑定" : Common.appSettings.SnipHotkey;
+                CardPinKeyText.Text = string.IsNullOrWhiteSpace(Common.appSettings.PinHotkey) ? "未绑定" : Common.appSettings.PinHotkey;
+                CardOcrKeyText.Text = string.IsNullOrWhiteSpace(Common.appSettings.GlobalOCRHotkey) ? "未绑定" : Common.appSettings.GlobalOCRHotkey;
+                CardSelKeyText.Text = string.IsNullOrWhiteSpace(Common.appSettings.SelectionTransHotkey) ? "未绑定" : Common.appSettings.SelectionTransHotkey;
+
+                ActiveTranslatorStatus.Text = string.IsNullOrWhiteSpace(Common.appSettings.FirstTranslator) ? "大模型翻译(默认)" : Common.appSettings.FirstTranslator;
+                ActiveOcrStatus.Text = Common.appSettings.UseVisionLlm ? "大模型看图直译 (VLM)" : Common.appSettings.OCRsource;
+                TrayStatusHint.Text = Common.appSettings.SilentTrayStart ? "已启用静默启动到托盘" : "关闭窗口最小化到托盘";
+
+                var mgr = TranslatorLibrary.LLM.LlmProfileManager.Shared;
+                OfficeProfileCombo.ItemsSource = mgr.GetProfileNames();
+                string preferred = !string.IsNullOrWhiteSpace(Common.appSettings.OfficeLlmProfile) &&
+                                   mgr.Profiles.ContainsKey(Common.appSettings.OfficeLlmProfile)
+                    ? Common.appSettings.OfficeLlmProfile
+                    : mgr.ActiveProfileName;
+                OfficeProfileCombo.SelectedItem = preferred;
+            }
+            finally {
+                _refreshingStatus = false;
+            }
+        }
+
+        private void OfficeProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) {
+            if (_refreshingStatus) return;
+            if (OfficeProfileCombo.SelectedItem is string name) {
+                Common.appSettings.OfficeLlmProfile = name;
+            }
+        }
+
+        private void NavTab_Checked(object sender, RoutedEventArgs e) {
+            if (DesktopWorkbenchView == null) return;
+            DesktopWorkbenchView.Visibility = NavDesktopBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            GameLibraryView.Visibility = NavGamesBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            MangaView.Visibility = NavMangaBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
+            if (NavGamesBtn.IsChecked == true) {
+                EnsureGameLibraryLoaded();
+            }
+        }
+
+        private void HideToTrayBtn_Click(object sender, RoutedEventArgs e) => Visibility = Visibility.Collapsed;
+        private void HeroSnipBtn_Click(object sender, RoutedEventArgs e) => Common.StartSnip();
+        private void HeroOcrBtn_Click(object sender, RoutedEventArgs e) => Common.GlobalOCR();
+        private void CardSnip_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Common.StartSnip();
+        private void CardPin_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Common.PinFromClipboard();
+        private void CardOcr_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Common.GlobalOCR();
+        private async void CardSelection_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) {
+            if (System.Windows.Clipboard.ContainsText()) {
+                GlobalOCRWindow.ShowAtCursor(System.Windows.Clipboard.GetText());
+            } else {
+                await Common.TranslateSelectionAsync();
+            }
+        }
+        private void OpenLlmSettingsBtn_Click(object sender, RoutedEventArgs e) => OpenSettingsAt("Llm");
+        private void OpenOcrSettingsBtn_Click(object sender, RoutedEventArgs e) => OpenSettingsAt("OCRGeneral");
+        private void SetupWizardBtn_Click(object sender, RoutedEventArgs e) => OpenSetupWizard();
+
+        public void EnsureGameLibraryLoaded() {
+            if (_gameLibraryLoaded) return;
+            _gameLibraryLoaded = true;
+            gameInfoList = GameLibraryHelper.GetAllGameLibrary();
+            GameLibraryPanel_Init();
+        }
+
+        public void ShowMainWindow() {
+            if (_isForceClosing) return;
+            EnsureGameLibraryLoaded();
+            if (Visibility != Visibility.Visible)
+                Visibility = Visibility.Visible;
+            if (WindowState == WindowState.Minimized)
+                WindowState = WindowState.Normal;
+            ShowInTaskbar = true;
+            Show();
+            Activate();
+            Topmost = true;
+            Topmost = false;
+            Focus();
+        }
+
         /// <summary>
-        /// 游戏库瀑布流初始化
+        /// 游戏库卡片流初始化
         /// </summary>
         private void GameLibraryPanel_Init() {
-            Random random = new Random();
-            var bushLst = new List<SolidColorBrush>
-                {
-                    System.Windows.Media.Brushes.CornflowerBlue,
-                    System.Windows.Media.Brushes.IndianRed,
-                    System.Windows.Media.Brushes.Orange,
-                    System.Windows.Media.Brushes.ForestGreen
-                };
+            GameLibraryPanel.Children.Clear();
             if (gameInfoList != null) {
                 for (var i = 0; i < gameInfoList.Count; i++) {
+                    var iconImg = new System.Windows.Controls.Image() {
+                        Source = ImageProcFunc.ImageToBitmapImage(ImageProcFunc.GetAppIcon(gameInfoList[i].FilePath)),
+                        Height = 44,
+                        Width = 44,
+                        HorizontalAlignment = HorizontalAlignment.Left
+                    };
+
+                    var modeBadge = new Border() {
+                        Background = gameInfoList[i].TransMode == 1
+                            ? new SolidColorBrush(Color.FromRgb(238, 240, 255))
+                            : new SolidColorBrush(Color.FromRgb(255, 243, 224)),
+                        CornerRadius = new CornerRadius(99),
+                        Padding = new Thickness(8, 2, 8, 2),
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        Child = new TextBlock() {
+                            Text = gameInfoList[i].TransMode == 1 ? "HOOK" : "OCR",
+                            FontSize = 10,
+                            FontWeight = FontWeights.SemiBold,
+                            Foreground = gameInfoList[i].TransMode == 1
+                                ? new SolidColorBrush(Color.FromRgb(91, 110, 245))
+                                : new SolidColorBrush(Color.FromRgb(217, 119, 6))
+                        }
+                    };
+
+                    var topRow = new Grid();
+                    topRow.Children.Add(iconImg);
+                    topRow.Children.Add(modeBadge);
+
                     var tb = new TextBlock() {
                         Text = gameInfoList[i].GameName,
-                        Foreground = System.Windows.Media.Brushes.White,
+                        Foreground = new SolidColorBrush(Color.FromRgb(30, 34, 56)),
+                        FontSize = 13,
+                        FontWeight = FontWeights.SemiBold,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
                         VerticalAlignment = VerticalAlignment.Bottom,
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        Margin = new Thickness(3)
+                        Margin = new Thickness(0, 12, 0, 0)
                     };
-                    var ico = new System.Windows.Controls.Image() {
-                        Source = ImageProcFunc.ImageToBitmapImage(ImageProcFunc.GetAppIcon(gameInfoList[i].FilePath)),
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Height = 64,
-                        Width = 64
-                    };
-                    var gd = new Grid();
-                    gd.Children.Add(ico);
-                    gd.Children.Add(tb);
+
+                    var stack = new StackPanel();
+                    stack.Children.Add(topRow);
+                    stack.Children.Add(tb);
+
                     var back = new Border() {
                         Name = "game" + i,
-                        Width = 150,
-                        Child = gd,
-                        Margin = new Thickness(5),
-                        Background = bushLst[i % 4],
+                        Width = 184,
+                        Height = 114,
+                        Child = stack,
+                        Padding = new Thickness(15),
+                        Margin = new Thickness(0, 0, 14, 14),
+                        CornerRadius = new CornerRadius(16),
+                        Background = Brushes.White,
+                        BorderBrush = new SolidColorBrush(Color.FromRgb(229, 232, 247)),
+                        BorderThickness = new Thickness(1),
+                        Cursor = System.Windows.Input.Cursors.Hand
                     };
                     back.MouseEnter += Border_MouseEnter;
                     back.MouseLeave += Border_MouseLeave;
                     back.MouseLeftButtonDown += Back_MouseLeftButtonDown;
+                    if (GameLibraryPanel.FindName("game" + i) != null)
+                        GameLibraryPanel.UnregisterName("game" + i);
                     GameLibraryPanel.RegisterName("game" + i, back);
                     GameLibraryPanel.Children.Add(back);
                 }
             }
-            var textBlock = new TextBlock() {
-                Text = Application.Current.Resources["MainWindow_ScrollViewer_AddNewGame"].ToString(),
-                Foreground = System.Windows.Media.Brushes.White,
+            var addStack = new StackPanel() {
                 VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(3)
+                HorizontalAlignment = HorizontalAlignment.Center
             };
-            var grid = new Grid();
-            grid.Children.Add(textBlock);
+            addStack.Children.Add(new TextBlock() {
+                Text = "+",
+                FontSize = 24,
+                Foreground = new SolidColorBrush(Color.FromRgb(37, 99, 235)),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            addStack.Children.Add(new TextBlock() {
+                Text = Application.Current.Resources["MainWindow_ScrollViewer_AddNewGame"].ToString(),
+                Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)),
+                FontSize = 12.5,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+
             var border = new Border() {
                 Name = "AddNewName",
-                Width = 150,
-                Child = grid,
-                Margin = new Thickness(5),
-                Background = (SolidColorBrush)this.Resources["Foreground"]
+                Width = 184,
+                Height = 114,
+                Child = addStack,
+                Margin = new Thickness(0, 0, 14, 14),
+                CornerRadius = new CornerRadius(16),
+                Background = new SolidColorBrush(Color.FromRgb(246, 247, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(205, 212, 248)),
+                BorderThickness = new Thickness(1.5),
+                Cursor = System.Windows.Input.Cursors.Hand
             };
             border.MouseEnter += Border_MouseEnter;
             border.MouseLeave += Border_MouseLeave;
             border.MouseLeftButtonDown += Border_MouseLeftButtonDown;
+            if (GameLibraryPanel.FindName("AddNewGame") != null)
+                GameLibraryPanel.UnregisterName("AddNewGame");
             GameLibraryPanel.RegisterName("AddNewGame", border);
             GameLibraryPanel.Children.Add(border);
+        }
+
+        private void AddNewGameBtn_Click(object sender, RoutedEventArgs e) {
+            AddNewGameDrawer.IsOpen = true;
         }
 
         private void Border_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) {
@@ -139,9 +324,7 @@ namespace MisakaTranslator_WPF {
             HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
             //注册热键
             Common.GlobalOCRHotKey = new GlobalHotKey();
-            if (Common.GlobalOCRHotKey.RegisterHotKeyByStr(Common.appSettings.GlobalOCRHotkey, hwnd, CallBack) == false) {
-                Growl.ErrorGlobal(Application.Current.Resources["MainWindow_GlobalOCRError_Hint"].ToString());
-            }
+            ReloadGlobalHotKeys();
             //解决UAC选择No后窗口会被Explorer覆盖 并通过TopMost调整窗口Z Order
             base.Activate();
             base.Topmost = true;
@@ -154,8 +337,23 @@ namespace MisakaTranslator_WPF {
         }
 
         private WeakReference<SettingsWindow> _settingsWindow;
+        private WeakReference<SetupWizardWindow> _wizardWindow;
 
-        private void SettingsBtn_Click(object sender, RoutedEventArgs e) {
+        public void OpenSetupWizard() {
+            if (_wizardWindow != null && _wizardWindow.TryGetTarget(out var existing) && existing.IsLoaded) {
+                existing.Show();
+                existing.WindowState = WindowState.Normal;
+                existing.Activate();
+                return;
+            }
+            var wiz = new SetupWizardWindow { Owner = this };
+            _wizardWindow = new WeakReference<SetupWizardWindow>(wiz);
+            wiz.Show();
+        }
+
+        private void SettingsBtn_Click(object sender, RoutedEventArgs e) => OpenSettingsAt(null);
+
+        private void OpenSettingsAt(string targetKey) {
             if(_settingsWindow != null && _settingsWindow.TryGetTarget(out var sw))
             {
                 sw.Show();
@@ -168,6 +366,8 @@ namespace MisakaTranslator_WPF {
                 _settingsWindow = new WeakReference<SettingsWindow>(sw);
                 sw.Show();
             }
+            if (!string.IsNullOrEmpty(targetKey))
+                sw.SelectSection(targetKey);
         }
 
         private void HookGuideBtn_Click(object sender, RoutedEventArgs e) {
@@ -182,12 +382,14 @@ namespace MisakaTranslator_WPF {
 
         private static void Border_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e) {
             var b = (Border)sender;
-            b.BorderThickness = new Thickness(2);
+            b.BorderBrush = new SolidColorBrush(Color.FromRgb(91, 110, 245));
+            b.BorderThickness = new Thickness(1.5);
         }
 
         private static void Border_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) {
             var b = (Border)sender;
-            b.BorderThickness = new Thickness(0);
+            b.BorderBrush = new SolidColorBrush(Color.FromRgb(229, 232, 247));
+            b.BorderThickness = new Thickness(1);
         }
 
         private void Back_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) {
@@ -628,25 +830,70 @@ namespace MisakaTranslator_WPF {
             await StartTranslateByGid(gid);
         }
 
+        public void ExitApplication() {
+            if (_isForceClosing) return;
+            _isForceClosing = true;
+            try { NotifyIconContextContent.CloseContextControl(); } catch { }
+            try { Common.GlobalOCRHotKey?.UnRegisterAll(hwnd); } catch { }
+            CloseNotifyIcon();
+            Application.Current.Shutdown();
+        }
+
         private void BlurWindow_Closing(object sender, CancelEventArgs e) {
-            e.Cancel = true;
-            switch (Common.appSettings.OnClickCloseButton) {
-                case "Minimization":
-                    Visibility = Visibility.Collapsed;
-                    break;
-                case "Exit":
-                    Common.GlobalOCRHotKey.UnRegisterGlobalHotKey(hwnd, CallBack);
-                    CloseNotifyIcon();
-                    Application.Current.Shutdown();
-                    break;
+            if (_isForceClosing) {
+                e.Cancel = false;
+                return;
             }
+
+            if (Common.appSettings.OnClickCloseButton == "Minimization") {
+                e.Cancel = true;
+                Dispatcher.BeginInvoke((Action)(() => {
+                    if (!_isForceClosing)
+                        Visibility = Visibility.Collapsed;
+                }));
+                return;
+            }
+
+            _isForceClosing = true;
+            e.Cancel = false;
+            try { Common.GlobalOCRHotKey?.UnRegisterAll(hwnd); } catch { }
+            CloseNotifyIcon();
+            Dispatcher.BeginInvoke((Action)(() => Application.Current.Shutdown()));
         }
 
         public void CloseNotifyIcon() {
             Application.Current.Dispatcher.Invoke(() => NotifyIconContextContent.Dispose());
         }
 
-        private void ButtonPush_OnClick(object sender, RoutedEventArgs e) => NotifyIconContextContent.CloseContextControl();
+        private void TrayExit_Click(object sender, RoutedEventArgs e) => ExitApplication();
+
+        private void ButtonPush_OnClick(object sender, RoutedEventArgs e) {
+            NotifyIconContextContent.CloseContextControl();
+            ShowMainWindow();
+        }
+
+        private async void TraySnip_Click(object sender, RoutedEventArgs e) {
+            NotifyIconContextContent.CloseContextControl();
+            await Task.Delay(150);
+            Common.StartSnip();
+        }
+
+        private void TrayPin_Click(object sender, RoutedEventArgs e) {
+            NotifyIconContextContent.CloseContextControl();
+            Common.PinFromClipboard();
+        }
+
+        private async void TrayGlobalOcr_Click(object sender, RoutedEventArgs e) {
+            NotifyIconContextContent.CloseContextControl();
+            await Task.Delay(150);
+            Common.GlobalOCR();
+        }
+
+        private async void TraySelectionTrans_Click(object sender, RoutedEventArgs e) {
+            NotifyIconContextContent.CloseContextControl();
+            await Task.Delay(150);
+            await Common.TranslateSelectionAsync();
+        }
 
         /// <summary>
         /// 切换语言通用事件
@@ -662,7 +909,7 @@ namespace MisakaTranslator_WPF {
                         break;
                     case "en-us":
                         Common.appSettings.AppLanguage = "en-US";
-                        HandyControl.Controls.MessageBox.Show("Language configuration has been modified! It will take effect after restarting MisakaTranslator!", "Hint");
+                        HandyControl.Controls.MessageBox.Show("Language configuration has been modified! It will take effect after restarting DDD Screenshot & Translator!", "Hint");
                         break;
                 }
             }
@@ -712,15 +959,22 @@ namespace MisakaTranslator_WPF {
         }
 
 
-        private void BlurWindow_ContentRendered(object sender, EventArgs e) {
-            List<string> res = Common.CheckUpdate();
+        private async void BlurWindow_ContentRendered(object sender, EventArgs e) {
+            if (_updateChecked || Visibility != Visibility.Visible) return;
+            _updateChecked = true;
+
+            if (!Common.appSettings.SetupGuideCompleted &&
+                string.IsNullOrWhiteSpace(TranslatorLibrary.LLM.LlmProfileManager.Shared.ActiveProfile.ApiKey)) {
+                Dispatcher.BeginInvoke((Action)(() => OpenSetupWizard()), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+
+            List<string> res = await Task.Run(() => Common.CheckUpdate());
             if (res != null) {
                 MessageBoxResult dr = HandyControl.Controls.MessageBox.Show(res[0] + "\n" + Application.Current.Resources["MainWindow_AutoUpdateCheck"].ToString(), "AutoUpdateCheck", MessageBoxButton.OKCancel);
 
                 if (dr == MessageBoxResult.OK) {
                     System.Diagnostics.Process.Start(res[1]);
                 }
-
             }
         }
 
@@ -748,5 +1002,14 @@ namespace MisakaTranslator_WPF {
         {
             LanguageContextMenu.IsOpen = true;
         }
+    }
+
+    internal sealed class SimpleRelayCommand : System.Windows.Input.ICommand
+    {
+        private readonly Action _execute;
+        public SimpleRelayCommand(Action execute) => _execute = execute;
+        public event EventHandler CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object parameter) => true;
+        public void Execute(object parameter) => _execute();
     }
 }
