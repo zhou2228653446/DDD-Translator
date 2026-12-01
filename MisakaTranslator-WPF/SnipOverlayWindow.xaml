@@ -97,7 +97,7 @@
                     </Border.Effect>
                 </Border>
                 <Border Background="#EB1B1D30" BorderBrush="#494E73" BorderThickness="1" CornerRadius="12" Padding="8,5">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- 粗细 / 强度 3 档 -->
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <ToggleButton x:Name="SizeSmallBtn" Style="{StaticResource DarkHudToggle}" Click="SizeStep_Click" Tag="0" ToolTip="细 / 小">
@@ -125,7 +125,7 @@
 
                         <!-- 颜色色板（非马赛克工具时显示） -->
                         <StackPanel x:Name="ColorPalettePanel" Orientation="Horizontal" VerticalAlignment="Center"/>
-                    </StackPanel>
+                    </WrapPanel>
                 </Border>
             </Grid>
 
@@ -137,7 +137,7 @@
                     </Border.Effect>
                 </Border>
                 <Border Background="#EB1B1D30" BorderBrush="#494E73" BorderThickness="1" CornerRadius="14" Padding="7,5">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- 8 种专业标注工具 -->
                         <ToggleButton x:Name="ToolRectBtn" Style="{StaticResource DarkHudToggle}" Click="DrawTool_Click" Tag="Rect" ToolTip="矩形框">
                             <Path Data="{StaticResource IconRect}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Width="14" Height="14" Stretch="Uniform"/>
@@ -187,7 +187,7 @@
                             <TextBlock Text="›" FontSize="13" FontWeight="Bold"/>
                         </Button>
 
-                        <Border Width="1" Height="18" Background="#475569" Margin="5,0"/>
+                        <Border Width="1" Height="18" Background="#475569" Margin="5,0" VerticalAlignment="Center"/>
 
                         <!-- 动作按钮 -->
                         <Button Style="{StaticResource DarkHudButton}" Click="PinBtn_Click" ToolTip="贴图到屏幕 (P)">
@@ -233,7 +233,7 @@
                                 <TextBlock Text="复制" FontWeight="SemiBold" FontSize="12"/>
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                    </WrapPanel>
                 </Border>
             </Grid>
         </Canvas>

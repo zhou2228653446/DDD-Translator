@@ -1527,8 +1527,7 @@ namespace MisakaTranslator_WPF
                         ExecuteOcrTranslate();
                         return;
                     }
-                    PositionToolbar();
-                    ActionToolbar.Visibility = Visibility.Visible;
+                    ShowActionToolbar();
                 }
                 else
                 {
@@ -1571,8 +1570,7 @@ namespace MisakaTranslator_WPF
                 return;
             }
 
-            PositionToolbar();
-            ActionToolbar.Visibility = Visibility.Visible;
+            ShowActionToolbar();
             UpdateAttributeToolbarState();
         }
 
@@ -1829,8 +1827,12 @@ namespace MisakaTranslator_WPF
             string cornerNote = _cornerRadius > 0.5 ? $" · 圆角 {(int)Math.Round(_cornerRadius)}" : "";
             SizeBadgeText.Text = $"{pxRect.Width} × {pxRect.Height}{cornerNote}";
             SizeBadge.Visibility = Visibility.Visible;
+            double canvasW = OverlayCanvas.ActualWidth > 0 ? OverlayCanvas.ActualWidth : (ActualWidth > 0 ? ActualWidth : Width);
+            SizeBadge.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            double badgeW = SizeBadge.DesiredSize.Width > 0 ? SizeBadge.DesiredSize.Width : 120;
             double badgeTop = _selectionRect.Top >= 28 ? _selectionRect.Top - 26 : _selectionRect.Top + 4;
-            Canvas.SetLeft(SizeBadge, _selectionRect.Left);
+            double badgeLeft = Math.Max(4, Math.Min(canvasW - badgeW - 4, _selectionRect.Left));
+            Canvas.SetLeft(SizeBadge, badgeLeft);
             Canvas.SetTop(SizeBadge, badgeTop);
 
             PositionHandle(HandleNW, _selectionRect.Left - 4, _selectionRect.Top - 4);
@@ -1886,30 +1888,107 @@ namespace MisakaTranslator_WPF
             }
         }
 
+        private void ShowActionToolbar()
+        {
+            ActionToolbar.Visibility = Visibility.Visible;
+            PositionToolbar();
+        }
+
+        private Rect GetActiveMonitorDipBounds(Rect anchorRect)
+        {
+            double canvasW = OverlayCanvas.ActualWidth > 0 ? OverlayCanvas.ActualWidth : (ActualWidth > 0 ? ActualWidth : Width);
+            double canvasH = OverlayCanvas.ActualHeight > 0 ? OverlayCanvas.ActualHeight : (ActualHeight > 0 ? ActualHeight : Height);
+            if (canvasW <= 0) canvasW = SystemParameters.PrimaryScreenWidth;
+            if (canvasH <= 0) canvasH = SystemParameters.PrimaryScreenHeight;
+
+            Rect fullDip = new Rect(0, 0, canvasW, canvasH);
+            if (_fullBitmap == null || _fullBitmap.Width <= 0 || _fullBitmap.Height <= 0 || _virtualBounds.Width <= 0 || _virtualBounds.Height <= 0)
+                return fullDip;
+
+            double scaleX = _fullBitmap.Width / canvasW;
+            double scaleY = _fullBitmap.Height / canvasH;
+            int probeX = _virtualBounds.Left + (int)Math.Round(Math.Max(0, Math.Min(canvasW - 1, anchorRect.Right - 4)) * scaleX);
+            int probeY = _virtualBounds.Top + (int)Math.Round(Math.Max(0, Math.Min(canvasH - 1, anchorRect.Bottom - 4)) * scaleY);
+
+            try
+            {
+                var scr = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(probeX, probeY));
+                var sb = scr.Bounds;
+                double left = Math.Max(0, (sb.Left - _virtualBounds.Left) / scaleX);
+                double top = Math.Max(0, (sb.Top - _virtualBounds.Top) / scaleY);
+                double right = Math.Min(canvasW, (sb.Right - _virtualBounds.Left) / scaleX);
+                double bottom = Math.Min(canvasH, (sb.Bottom - _virtualBounds.Top) / scaleY);
+                if (right - left >= 200 && bottom - top >= 120)
+                    return new Rect(left, top, right - left, bottom - top);
+            }
+            catch
+            {
+                // Fallback to full overlay bounds
+            }
+
+            return fullDip;
+        }
+
         private void PositionToolbar()
         {
-            ActionToolbar.UpdateLayout();
-            double tbW = ActionToolbar.ActualWidth > 0 ? ActionToolbar.ActualWidth : 700;
-            double tbH = ActionToolbar.ActualHeight > 0 ? ActionToolbar.ActualHeight : 42;
+            Rect mon = GetActiveMonitorDipBounds(_selectionRect);
+            double maxTbWidth = Math.Max(220, mon.Width - 12);
 
-            bool placeBelow = _selectionRect.Bottom + 8 + tbH <= ActualHeight;
-            double left = Math.Max(4, Math.Min(ActualWidth - tbW - 4, _selectionRect.Right - tbW));
-            double top = placeBelow
-                ? _selectionRect.Bottom + 8
-                : Math.Max(4, _selectionRect.Top - tbH - 8);
+            ActionToolbar.MaxWidth = maxTbWidth;
+            ActionToolbar.InvalidateMeasure();
+            ActionToolbar.Measure(new System.Windows.Size(maxTbWidth, double.PositiveInfinity));
+            ActionToolbar.UpdateLayout();
+
+            double tbW = ActionToolbar.ActualWidth > 0
+                ? ActionToolbar.ActualWidth
+                : (ActionToolbar.DesiredSize.Width > 0 ? ActionToolbar.DesiredSize.Width : Math.Min(maxTbWidth, 900));
+            double tbH = ActionToolbar.ActualHeight > 0
+                ? ActionToolbar.ActualHeight
+                : (ActionToolbar.DesiredSize.Height > 0 ? ActionToolbar.DesiredSize.Height : 44);
+            tbW = Math.Min(tbW, maxTbWidth);
+
+            double minLeft = mon.Left + 4;
+            double maxLeft = Math.Max(minLeft, mon.Right - tbW - 4);
+            double left = Math.Max(minLeft, Math.Min(maxLeft, _selectionRect.Right - tbW));
+
+            double top;
+            if (_selectionRect.Bottom + 8 + tbH <= mon.Bottom - 4)
+            {
+                top = _selectionRect.Bottom + 8;
+            }
+            else if (_selectionRect.Top - 8 - tbH >= mon.Top + 4)
+            {
+                top = _selectionRect.Top - 8 - tbH;
+            }
+            else
+            {
+                // 选区上下拉满屏幕时贴底内嵌摆放，避免遮挡左上角 SizeBadge 且保持可点击
+                top = Math.Max(mon.Top + 4, mon.Bottom - tbH - 8);
+            }
 
             Canvas.SetLeft(ActionToolbar, left);
             Canvas.SetTop(ActionToolbar, top);
 
             if (DrawAttrToolbar.Visibility == Visibility.Visible)
             {
+                DrawAttrToolbar.MaxWidth = maxTbWidth;
+                DrawAttrToolbar.InvalidateMeasure();
+                DrawAttrToolbar.Measure(new System.Windows.Size(maxTbWidth, double.PositiveInfinity));
                 DrawAttrToolbar.UpdateLayout();
-                double attrW = DrawAttrToolbar.ActualWidth > 0 ? DrawAttrToolbar.ActualWidth : 300;
-                double attrH = DrawAttrToolbar.ActualHeight > 0 ? DrawAttrToolbar.ActualHeight : 36;
-                double attrLeft = Math.Max(4, Math.Min(ActualWidth - attrW - 4, left));
-                double attrTop = (top + tbH + 6 + attrH <= ActualHeight)
+
+                double attrW = DrawAttrToolbar.ActualWidth > 0
+                    ? DrawAttrToolbar.ActualWidth
+                    : (DrawAttrToolbar.DesiredSize.Width > 0 ? DrawAttrToolbar.DesiredSize.Width : Math.Min(maxTbWidth, 380));
+                double attrH = DrawAttrToolbar.ActualHeight > 0
+                    ? DrawAttrToolbar.ActualHeight
+                    : (DrawAttrToolbar.DesiredSize.Height > 0 ? DrawAttrToolbar.DesiredSize.Height : 38);
+                attrW = Math.Min(attrW, maxTbWidth);
+
+                double attrMaxLeft = Math.Max(minLeft, mon.Right - attrW - 4);
+                double attrLeft = Math.Max(minLeft, Math.Min(attrMaxLeft, left));
+                double attrTop = (top + tbH + 6 + attrH <= mon.Bottom - 4)
                     ? top + tbH + 6
-                    : Math.Max(4, top - attrH - 6);
+                    : Math.Max(mon.Top + 4, top - attrH - 6);
                 Canvas.SetLeft(DrawAttrToolbar, attrLeft);
                 Canvas.SetTop(DrawAttrToolbar, attrTop);
             }
@@ -2307,8 +2386,7 @@ namespace MisakaTranslator_WPF
                     Math.Min(savedSel.Width, ActualWidth),
                     Math.Min(savedSel.Height, ActualHeight));
                 UpdateSelectionVisuals();
-                PositionToolbar();
-                ActionToolbar.Visibility = Visibility.Visible;
+                ShowActionToolbar();
             }
         }
 
@@ -2340,8 +2418,7 @@ namespace MisakaTranslator_WPF
             double h = Math.Max(8, Math.Min(ActualHeight - y, entry.SelectionDip.Height));
             _selectionRect = new Rect(x, y, w, h);
             SetCornerRadius(entry.CornerRadius);
-            PositionToolbar();
-            ActionToolbar.Visibility = Visibility.Visible;
+            ShowActionToolbar();
         }
 
         private void SizeBadge_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -2356,9 +2433,15 @@ namespace MisakaTranslator_WPF
             var pxRect = GetPhysicalCropRect();
             WidthInputBox.Text = pxRect.Width.ToString();
             HeightInputBox.Text = pxRect.Height.ToString();
-            Canvas.SetLeft(SizeEditPopup, Math.Max(4, Canvas.GetLeft(SizeBadge)));
-            Canvas.SetTop(SizeEditPopup, Math.Max(4, Canvas.GetTop(SizeBadge)));
             SizeEditPopup.Visibility = Visibility.Visible;
+            SizeEditPopup.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            double popW = SizeEditPopup.DesiredSize.Width > 0 ? SizeEditPopup.DesiredSize.Width : 260;
+            double popH = SizeEditPopup.DesiredSize.Height > 0 ? SizeEditPopup.DesiredSize.Height : 40;
+            Rect mon = GetActiveMonitorDipBounds(_selectionRect);
+            double popLeft = Math.Max(mon.Left + 4, Math.Min(Math.Max(mon.Left + 4, mon.Right - popW - 4), Canvas.GetLeft(SizeBadge)));
+            double popTop = Math.Max(mon.Top + 4, Math.Min(Math.Max(mon.Top + 4, mon.Bottom - popH - 4), Canvas.GetTop(SizeBadge)));
+            Canvas.SetLeft(SizeEditPopup, popLeft);
+            Canvas.SetTop(SizeEditPopup, popTop);
             Dispatcher.BeginInvoke((Action)(() =>
             {
                 WidthInputBox.Focus();
