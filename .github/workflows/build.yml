@@ -1,16 +1,28 @@
 name: CI
+
 on:
   push:
     branches: [master]
   pull_request:
+    branches: [master]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@master
-    - uses: actions/setup-dotnet@v3
-    - run: dotnet build
-    - uses: actions/upload-artifact@master
-      with:
-        path: MisakaTranslator-WPF/bin
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+
+      - name: Build Single-File Release (net472)
+        run: dotnet build MisakaTranslator-WPF/MisakaTranslator-WPF.csproj -c Release -f net472
+
+      - name: Upload Single-File Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DDD-Translator-SingleFile-net472
+          path: MisakaTranslator-WPF/bin/Release/net472/publish/*.exe
+          if-no-files-found: error
