@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <PackageReference Include="TesseractOCR" Aliases="Tesseract" />
   </ItemGroup>
 

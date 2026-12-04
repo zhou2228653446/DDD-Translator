@@ -12,6 +12,20 @@ namespace OCRLibrary
         Right = 3
     }
 
+    public readonly struct OcrCharSpan
+    {
+        public char Char { get; }
+        public float LeftRel { get; }
+        public float RightRel { get; }
+
+        public OcrCharSpan(char ch, float leftRel, float rightRel)
+        {
+            Char = ch;
+            LeftRel = Math.Max(0f, Math.Min(1f, leftRel));
+            RightRel = Math.Max(LeftRel, Math.Min(1f, rightRel));
+        }
+    }
+
     public class OcrTextBlock
     {
         public Rectangle Bounds { get; set; }
@@ -23,6 +37,7 @@ namespace OCRLibrary
         public bool IsBoldHint { get; set; }
         public bool IsVertical { get; set; }
         public int ForegroundArgb { get; set; }
+        public List<OcrCharSpan>? CharSpans { get; set; }
 
         public OcrTextBlock Clone() => new OcrTextBlock
         {
@@ -34,8 +49,87 @@ namespace OCRLibrary
             SourceLineHeight = SourceLineHeight,
             IsBoldHint = IsBoldHint,
             IsVertical = IsVertical,
-            ForegroundArgb = ForegroundArgb
+            ForegroundArgb = ForegroundArgb,
+            CharSpans = CharSpans != null ? new List<OcrCharSpan>(CharSpans) : null
         };
+
+        public IReadOnlyList<OcrCharSpan> GetOrBuildCharSpans()
+        {
+            string txt = Text ?? string.Empty;
+            if (CharSpans != null && CharSpans.Count == txt.Length)
+                return CharSpans;
+
+            var spans = BuildWeightedCharSpans(txt, 0f, 1f);
+            CharSpans = spans;
+            return spans;
+        }
+
+        public static List<OcrCharSpan> BuildWeightedCharSpans(string txt, float startRel, float endRel)
+        {
+            var spans = new List<OcrCharSpan>(txt.Length);
+            if (string.IsNullOrEmpty(txt)) return spans;
+
+            float range = Math.Max(0.001f, endRel - startRel);
+            float totalW = 0f;
+            var weights = new float[txt.Length];
+            for (int i = 0; i < txt.Length; i++)
+            {
+                weights[i] = EstimateCharWeight(txt[i]);
+                totalW += weights[i];
+            }
+            if (totalW <= 0f) totalW = 1f;
+
+            float acc = 0f;
+            for (int i = 0; i < txt.Length; i++)
+            {
+                float l = startRel + range * (acc / totalW);
+                acc += weights[i];
+                float r = startRel + range * (acc / totalW);
+                spans.Add(new OcrCharSpan(txt[i], l, r));
+            }
+            return spans;
+        }
+
+        public static List<OcrCharSpan> BuildCharSpansFromCenters(IReadOnlyList<(char Ch, float CenterRel)> centers)
+        {
+            int n = centers.Count;
+            var spans = new List<OcrCharSpan>(n);
+            if (n == 0) return spans;
+            if (n == 1)
+            {
+                float c = Math.Max(0.05f, Math.Min(0.95f, centers[0].CenterRel));
+                spans.Add(new OcrCharSpan(centers[0].Ch, Math.Max(0f, c - 0.35f), Math.Min(1f, c + 0.35f)));
+                return spans;
+            }
+
+            float avgStep = Math.Max(0.01f, (centers[n - 1].CenterRel - centers[0].CenterRel) / (n - 1));
+            for (int i = 0; i < n; i++)
+            {
+                float left = i == 0
+                    ? Math.Max(0f, centers[0].CenterRel - avgStep * 0.65f)
+                    : (centers[i - 1].CenterRel + centers[i].CenterRel) * 0.5f;
+                float right = i == n - 1
+                    ? Math.Min(1f, centers[n - 1].CenterRel + avgStep * 0.65f)
+                    : (centers[i].CenterRel + centers[i + 1].CenterRel) * 0.5f;
+                if (right < left)
+                {
+                    float mid = (left + right) * 0.5f;
+                    left = mid;
+                    right = mid;
+                }
+                spans.Add(new OcrCharSpan(centers[i].Ch, left, right));
+            }
+            return spans;
+        }
+
+        private static float EstimateCharWeight(char ch)
+        {
+            if (ch == ' ' || ch == '\t') return 0.55f;
+            if (ch == 'i' || ch == 'l' || ch == 'I' || ch == '!' || ch == '|' || ch == '.' || ch == ',' || ch == ':' || ch == ';' || ch == '\'' || ch == '1')
+                return 0.62f;
+            if (ch <= 0x007E) return 1.0f;
+            return 1.85f;
+        }
 
         private sealed class MergedGroup
         {

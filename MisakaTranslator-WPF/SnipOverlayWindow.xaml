@@ -196,6 +196,13 @@
                                 <TextBlock Text="贴图"/>
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource DarkHudButton}" Click="ExtractBtn_Click" MouseRightButtonUp="ExtractPinBtn_Click"
+                                ToolTip="看图直接鼠标划选部分文字 (E) · 右键或 Shift+E 全部提字并直接复制">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{StaticResource IconScanText}" Fill="#4ADE80" Width="13" Height="13" Stretch="Uniform" Margin="0,0,4,0"/>
+                                <TextBlock Text="提字"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource DarkHudButton}" Click="QrBtn_Click" ToolTip="识别二维码 / 条形码 (Q)">
                             <Path Data="{StaticResource IconQrCode}" Fill="#C4B5FD" Width="14" Height="14" Stretch="Uniform"/>
                         </Button>

@@ -364,3 +364,6 @@ Test/*
 
 # WorkBuddy AI 工作日志（本地数据，不入仓库）
 .workbuddy/
+
+# 运行期本地数据库（不入仓库）
+*.sqlite

@@ -5,7 +5,7 @@
 <p align="center">
   <b>All-in-One Windows Screenshot, Pinning, Annotation, OCR Image Backfill, LLM & Real-time Translation Utility</b>
   <br>
-  <b>Single-File Portable (~14.5 MB) | .NET Framework 4.7.2 | GPL-3.0</b>
+  <b>Single-File Portable (~36.9 MB, Built-in Offline PP-OCRv4) | .NET Framework 4.7.2 | GPL-3.0</b>
 </p>
 
 <p align="center">
@@ -30,8 +30,8 @@
 * **PinWindow**: Free zoom, opacity control, in-pin cropping, thumbnail collapse (`M`), and `White` / `Transparent` / `Checker` / `Dark` canvas backgrounds.
 * **Group Coordination**: `Ctrl+Click` multi-select, `Ctrl+A` select all, synchronized multi-pin dragging, batch align left/top, distribute horizontally, tile in grid, batch opacity/close, and `H` Solo mode with lossless restore.
 
-### 3. OCR, In-Image Backfill & Comic Mode
-* **Multiple OCR Backends**: Built-in **Windows OCR**, optional offline **TesseractOCR**, and online OCR providers preserving block geometry, alignment, and font sizing.
+### 3. WeChat-Style Local Text Selection, In-Image Backfill & Comic Mode
+* **Character-Level Mouse Text Selection (100% Offline)**: Press `E` or click **提字** on capture/pin to drag-select exact substrings directly on top of the image without invoking any LLM; powered by embedded **PP-OCRv4 Mobile ONNX** via ONNX Runtime, plus **Windows OCR** & **TesseractOCR** support.
 * **Smart Translation Backfill**: Samples local background colors and adapts typography/alignment to seamlessly render translated text back onto screenshots.
 * **Comic Reader Enhancements**: Keyboard navigation, right-to-left binding mode, `Ctrl+Wheel` zoom, page indicator, preloading cache, and reading progress memory.
 
@@ -40,7 +40,7 @@
 * **Legacy Engines & Game Hook**: Retains classic online/offline translators, MeCab dictionary lookup, Textractor text hooking, parameterized SQLite game library, Python text repair plugins, and TTS.
 
 ### 5. Single-File Portable Distribution
-* Bundles managed assemblies, architecture-specific native DLLs, and `KeyboardMouseMonitor.exe` as compressed embedded resources ([EmbeddedRuntimeLoader.cs](MisakaTranslator-WPF/EmbeddedRuntimeLoader.cs)), producing a standalone ~14.5 MB `DDD截图·翻译助手.exe` targeting Windows 10/11 with `.NET Framework 4.7.2+`.
+* Bundles managed assemblies, architecture-specific native DLLs (including `onnxruntime.dll`), `KeyboardMouseMonitor.exe`, and **PP-OCRv4 ONNX models** as compressed embedded resources ([EmbeddedRuntimeLoader.cs](MisakaTranslator-WPF/EmbeddedRuntimeLoader.cs)), producing a zero-dependency ~36.9 MB `DDD截图·翻译助手.exe` targeting Windows 10/11 with `.NET Framework 4.7.2+`.
 
 ---
 

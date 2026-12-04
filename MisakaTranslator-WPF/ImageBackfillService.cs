@@ -21,6 +21,7 @@ namespace MisakaTranslator_WPF
     {
         Single,
         VlmMulti,
+        RapidOcrMulti,
         WindowsOcrMulti,
         TesseractMulti
     }
@@ -34,13 +35,14 @@ namespace MisakaTranslator_WPF
     }
 
     /// <summary>
-    /// 通用图片译文回填引擎：同时支持「单区直接回填」与「多块定位 + 批量翻译回填」（VLM / WindowsOCR / Tesseract）。
+    /// 通用图片译文回填引擎：同时支持「单区直接回填」与「多块定位 + 批量翻译回填」（VLM / RapidOCR / WindowsOCR / Tesseract）。
     /// </summary>
     public static class ImageBackfillService
     {
         public static BackfillMode ParseMode(string? mode) => (mode ?? "").Trim() switch
         {
             "Single" => BackfillMode.Single,
+            "RapidOcrMulti" => BackfillMode.RapidOcrMulti,
             "WindowsOcrMulti" => BackfillMode.WindowsOcrMulti,
             "TesseractMulti" => BackfillMode.TesseractMulti,
             _ => BackfillMode.VlmMulti
@@ -159,13 +161,17 @@ namespace MisakaTranslator_WPF
             if (mode == BackfillMode.VlmMulti)
                 return await ExecuteVlmMultiAsync(source, srcLang, dstLang, llmConfig, ct);
 
-            bool useTesseract = mode == BackfillMode.TesseractMulti;
-            string expectedEngine = useTesseract ? "TesseractOCR" : "WindowsOCR";
+            string expectedEngine = mode switch
+            {
+                BackfillMode.RapidOcrMulti => "RapidOCR",
+                BackfillMode.TesseractMulti => "TesseractOCR",
+                _ => "WindowsOCR"
+            };
             IReadOnlyList<OcrTextBlock>? reusable = string.Equals(cachedEngineSource, expectedEngine, StringComparison.OrdinalIgnoreCase)
                 ? cachedOcrBlocks
                 : null;
 
-            return await ExecuteOcrMultiAsync(source, useTesseract, srcLang, dstLang, llmConfig, reusable, singleTranslatedText, ct);
+            return await ExecuteOcrMultiAsync(source, mode, srcLang, dstLang, llmConfig, reusable, singleTranslatedText, ct);
         }
 
         public static LlmConfig ResolveDesktopLlmConfig()
@@ -236,7 +242,7 @@ namespace MisakaTranslator_WPF
 
         private static async Task<BackfillResult> ExecuteOcrMultiAsync(
             Bitmap source,
-            bool useTesseract,
+            BackfillMode mode,
             string srcLang,
             string dstLang,
             LlmConfig cfg,
@@ -244,6 +250,13 @@ namespace MisakaTranslator_WPF
             string? existingTranslatedText,
             CancellationToken ct)
         {
+            string engineLabel = mode switch
+            {
+                BackfillMode.RapidOcrMulti => "RapidOCR",
+                BackfillMode.TesseractMulti => "Tesseract",
+                _ => "WindowsOCR"
+            };
+
             List<OcrTextBlock> blocks;
             if (cachedOcrBlocks != null && cachedOcrBlocks.Count > 0)
             {
@@ -254,18 +267,18 @@ namespace MisakaTranslator_WPF
                 string ocrLang = NormalizeOcrLang(srcLang);
                 List<OcrTextBlock> rawLines;
 
-                if (!useTesseract)
+                if (mode == BackfillMode.RapidOcrMulti)
                 {
-                    var wocr = new WindowsOCR();
-                    wocr.SetOCRSourceLang(ocrLang);
-                    if (!wocr.OCR_Init("", ""))
-                        return new BackfillResult { Ok = false, Message = $"WindowsOCR 初始化失败：{wocr.GetLastError()}" };
+                    var rocr = new RapidOnnxOCR();
+                    rocr.SetOCRSourceLang(ocrLang);
+                    if (!rocr.OCR_Init("", ""))
+                        return new BackfillResult { Ok = false, Message = rocr.GetLastError() ?? "RapidOCR 初始化失败" };
 
-                    rawLines = await wocr.RecognizeWithBoundsAsync(source);
-                    if (rawLines.Count == 0 && !string.IsNullOrWhiteSpace(wocr.GetLastError()))
-                        return new BackfillResult { Ok = false, Message = $"WindowsOCR 识别失败：{wocr.GetLastError()}" };
+                    rawLines = await rocr.RecognizeWithBoundsAsync(source);
+                    if (rawLines.Count == 0 && !string.IsNullOrWhiteSpace(rocr.GetLastError()))
+                        return new BackfillResult { Ok = false, Message = $"RapidOCR 识别失败：{rocr.GetLastError()}" };
                 }
-                else
+                else if (mode == BackfillMode.TesseractMulti)
                 {
                     var tocr = new TesseractOCR();
                     tocr.SetOCRSourceLang(ocrLang);
@@ -276,8 +289,19 @@ namespace MisakaTranslator_WPF
                     if (rawLines.Count == 0 && !string.IsNullOrWhiteSpace(tocr.GetLastError()))
                         return new BackfillResult { Ok = false, Message = $"TesseractOCR 识别失败：{tocr.GetLastError()}" };
                 }
+                else
+                {
+                    var wocr = new WindowsOCR();
+                    wocr.SetOCRSourceLang(ocrLang);
+                    if (!wocr.OCR_Init("", ""))
+                        return new BackfillResult { Ok = false, Message = $"WindowsOCR 初始化失败：{wocr.GetLastError()}" };
 
-                blocks = PrepareOcrBlocks(source, rawLines, mergeLines: !useTesseract);
+                    rawLines = await wocr.RecognizeWithBoundsAsync(source);
+                    if (rawLines.Count == 0 && !string.IsNullOrWhiteSpace(wocr.GetLastError()))
+                        return new BackfillResult { Ok = false, Message = $"WindowsOCR 识别失败：{wocr.GetLastError()}" };
+                }
+
+                blocks = PrepareOcrBlocks(source, rawLines, mergeLines: mode != BackfillMode.TesseractMulti);
                 if (blocks.Count == 0)
                     return new BackfillResult { Ok = false, Message = "未检测到文字区域" };
             }
@@ -300,7 +324,7 @@ namespace MisakaTranslator_WPF
                 Ok = true,
                 RenderedBitmap = rendered,
                 Blocks = blocks,
-                Message = $"{(useTesseract ? "Tesseract" : "WindowsOCR")} 定位并回填 {blocks.Count} 处文本"
+                Message = $"{engineLabel} 定位并回填 {blocks.Count} 处文本"
             };
         }
 

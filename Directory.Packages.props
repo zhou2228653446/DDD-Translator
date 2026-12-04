@@ -13,6 +13,7 @@
     <PackageVersion Include="IronPython" Version="2.7.11" />
     <PackageVersion Include="MeCab.DotNet" Version="0.0.40" />
     <PackageVersion Include="Microsoft.Data.SQLite.Core" Version="7.0.4" />
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
     <PackageVersion Include="Microsoft.Windows.CsWin32" Version="0.3.2-beta" />
     <PackageVersion Include="Microsoft.Windows.CsWinRT" Version="2.0.2" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="$([System.Version]::Parse('$(TargetPlatformVersion)').ToString(3)).*" />

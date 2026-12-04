@@ -166,6 +166,7 @@
                                   ToolTip="自由选择图片回填方式" SelectionChanged="BackfillModeCombo_SelectionChanged">
                             <ComboBoxItem Content="单区直接回填" Tag="Single"/>
                             <ComboBoxItem Content="多块·视觉模型(VLM)" Tag="VlmMulti"/>
+                            <ComboBoxItem Content="多块·RapidOCR(离线)" Tag="RapidOcrMulti"/>
                             <ComboBoxItem Content="多块·WindowsOCR" Tag="WindowsOcrMulti"/>
                             <ComboBoxItem Content="多块·Tesseract" Tag="TesseractMulti"/>
                         </ComboBox>

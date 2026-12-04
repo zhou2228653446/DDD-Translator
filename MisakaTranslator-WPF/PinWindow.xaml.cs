@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -54,6 +56,23 @@ namespace MisakaTranslator_WPF
         private bool _cropDragging;
         private Point _cropStart;
         private Rect _cropRect;
+
+        // 微信同款看图本地提字 / 字符级划词交互状态
+        private bool _isTextExtractMode;
+        private bool _textExtractDragging;
+        private Point _textExtractDragStart;
+        private readonly List<OCRLibrary.OcrTextBlock> _extractedBlocks = new List<OCRLibrary.OcrTextBlock>();
+        private readonly List<Rect> _extractLineDipRects = new List<Rect>();
+        private readonly List<Border> _extractHighlightBorders = new List<Border>();
+        private readonly List<Border> _extractSelHighlightBorders = new List<Border>();
+        private int _selAnchorBlock = -1;
+        private int _selAnchorChar = -1;
+        private int _selActiveBlock = -1;
+        private int _selActiveChar = -1;
+        private bool _hasExtractedCache;
+        private bool _extractedCacheIsTranslated;
+        private string _extractedEngineTag = "";
+        private bool _extractedHighAccuracy;
 
         private bool _usePhysicalPos;
         private int _physLeft;
@@ -161,10 +180,13 @@ namespace MisakaTranslator_WPF
             SaveMenuItem.Visibility = Visibility.Collapsed;
             CopyFileMenuItem.Visibility = Visibility.Collapsed;
             OcrMenuItem.Visibility = Visibility.Collapsed;
+            ExtractTextMenuItem.Visibility = Visibility.Collapsed;
+            CopyAllTextMenuItem.Visibility = Visibility.Collapsed;
             QrMenuItem.Visibility = Visibility.Collapsed;
             BackfillSubMenu.Visibility = Visibility.Collapsed;
             CropMenuItem.Visibility = Visibility.Collapsed;
             BgModeSubMenu.Visibility = Visibility.Collapsed;
+            HoverExtractBtn.Visibility = Visibility.Collapsed;
             HoverOcrBtn.Visibility = Visibility.Collapsed;
             HoverCropBtn.Visibility = Visibility.Collapsed;
             HoverQrBtn.Visibility = Visibility.Collapsed;
@@ -218,6 +240,7 @@ namespace MisakaTranslator_WPF
             _lastTrackedTop = Top;
             if (_isGroupSelected)
                 PinGroupManager.SyncMoveDelta(this, dx, dy);
+            SyncTextExtractPopupPosition();
         }
 
         private static System.Windows.Media.Brush CreateCheckerBrush()
@@ -329,7 +352,7 @@ namespace MisakaTranslator_WPF
 
         private void Window_MouseEnter(object sender, MouseEventArgs e)
         {
-            if (!_isCropping && !_isThumbnailMode)
+            if (!_isCropping && !_isTextExtractMode && !_isThumbnailMode)
                 HoverBar.Visibility = Visibility.Visible;
         }
 
@@ -344,7 +367,7 @@ namespace MisakaTranslator_WPF
 
             if (_isCropping)
             {
-                if (IsInsideCropBar(e.OriginalSource as DependencyObject))
+                if (IsInsideElement(e.OriginalSource as DependencyObject, CropConfirmBar))
                     return;
 
                 Point pos = e.GetPosition(CropOverlay);
@@ -487,12 +510,53 @@ namespace MisakaTranslator_WPF
             Width = newW + BorderMarginTotal;
             Height = newH + BorderMarginTotal;
             ApplyCornerRadiusVisuals();
+            if (_isTextExtractMode)
+            {
+                RebuildExtractHighlightBoxes();
+                SyncTextExtractPopupPosition();
+            }
             ShowToast($"{(int)Math.Round(_zoom * 100)}%");
             e.Handled = true;
         }
 
         private void Window_KeyDown(object sender, KeyEventArgs e)
         {
+            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+            bool alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+            bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+
+            if (_isTextExtractMode)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    ExitTextExtractMode();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.C && ctrl)
+                {
+                    CopyExtractedText(preferSelected: true);
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.A && ctrl)
+                {
+                    if (_extractedBlocks.Count > 0)
+                    {
+                        int lastB = _extractedBlocks.Count - 1;
+                        int lastLen = Math.Max(0, (_extractedBlocks[lastB].Text?.Length ?? 1) - 1);
+                        _selAnchorBlock = 0;
+                        _selAnchorChar = 0;
+                        _selActiveBlock = lastB;
+                        _selActiveChar = lastLen;
+                        RefreshExtractHighlightStyles();
+                        UpdateExtractInfoLabel();
+                    }
+                    e.Handled = true;
+                    return;
+                }
+            }
+
             if (_isCropping)
             {
                 if (e.Key == Key.Escape)
@@ -508,9 +572,6 @@ namespace MisakaTranslator_WPF
                     return;
                 }
             }
-
-            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
-            bool alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
 
             if (e.Key == Key.Escape)
             {
@@ -568,6 +629,11 @@ namespace MisakaTranslator_WPF
                 DecodeQrFromPin();
                 e.Handled = true;
             }
+            else if (e.Key == Key.E && !ctrl && !alt && _bitmap != null && !_isThumbnailMode)
+            {
+                _ = EnterTextExtractModeAsync(copyAllOnly: shift);
+                e.Handled = true;
+            }
         }
 
         private void ToggleThumbnailMode()
@@ -576,6 +642,7 @@ namespace MisakaTranslator_WPF
             if (_isThumbnailMode)
             {
                 CancelCropMode();
+                ExitTextExtractMode();
                 HoverBar.Visibility = Visibility.Collapsed;
                 if (_bitmap != null)
                 {
@@ -698,6 +765,9 @@ namespace MisakaTranslator_WPF
             }
 
             _cachedBlocksByMode.Clear();
+            _hasExtractedCache = false;
+            _extractedBlocks.Clear();
+            ExitTextExtractMode();
             double dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
             if (dpiScale <= 0) dpiScale = 1.0;
 
@@ -714,14 +784,532 @@ namespace MisakaTranslator_WPF
             ShowToast($"已裁剪 {pw}×{ph}");
         }
 
-        private bool IsInsideCropBar(DependencyObject? dep)
+        private static bool IsInsideElement(DependencyObject? dep, DependencyObject target)
         {
             while (dep != null)
             {
-                if (dep == CropConfirmBar) return true;
+                if (dep == target) return true;
                 dep = VisualTreeHelper.GetParent(dep);
             }
             return false;
+        }
+
+        public void StartTextExtractMode(bool copyAllOnly = false)
+        {
+            _ = EnterTextExtractModeAsync(copyAllOnly);
+        }
+
+        private async Task EnterTextExtractModeAsync(bool copyAllOnly)
+        {
+            var activeBmp = _showingTranslated && _translatedBitmap != null ? _translatedBitmap : _bitmap;
+            if (activeBmp == null || _isThumbnailMode) return;
+
+            CancelCropMode();
+            HoverBar.Visibility = Visibility.Collapsed;
+
+            if (!_hasExtractedCache || _extractedCacheIsTranslated != _showingTranslated)
+            {
+                ShowToast(OCRLibrary.RapidModelManager.IsReady ? "PP-OCRv4 离线提字中…" : "本地提字中…");
+                var bmpCopy = new Bitmap(activeBmp);
+                QuickOcrResult res;
+                using (bmpCopy)
+                {
+                    res = await QuickOcrService.ExtractAsync(bmpCopy).ConfigureAwait(false);
+                }
+                if (!Dispatcher.CheckAccess())
+                {
+                    await Dispatcher.InvokeAsync(() => ApplyExtractedResultAndOpen(res, copyAllOnly));
+                    return;
+                }
+                ApplyExtractedResultAndOpen(res, copyAllOnly);
+                return;
+            }
+
+            ApplyExtractedResultAndOpen(null, copyAllOnly);
+        }
+
+        private void ApplyExtractedResultAndOpen(QuickOcrResult? res, bool copyAllOnly)
+        {
+            if (res != null)
+            {
+                if (!res.Ok)
+                {
+                    ShowToast(res.Message);
+                    return;
+                }
+
+                _extractedBlocks.Clear();
+                _extractedBlocks.AddRange(res.Blocks);
+                _extractedEngineTag = res.EngineTag;
+                _extractedHighAccuracy = res.UsedHighAccuracy;
+                _hasExtractedCache = true;
+                _extractedCacheIsTranslated = _showingTranslated;
+            }
+
+            if (_extractedBlocks.Count == 0)
+            {
+                ShowToast("未检测到可提取文字");
+                return;
+            }
+
+            if (copyAllOnly)
+            {
+                string allText = QuickOcrService.FormatBlocksAsText(_extractedBlocks);
+                try { Clipboard.SetText(allText); } catch { }
+                ShowToast($"已提取 {_extractedBlocks.Count} 行 ({allText.Length} 字) 并复制");
+                return;
+            }
+
+            _isTextExtractMode = true;
+            ClearCharSelection();
+            TextExtractOverlay.Visibility = Visibility.Visible;
+            DownloadRapidModelBtn.Visibility = _extractedHighAccuracy || OCRLibrary.RapidModelManager.IsReady
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+            RebuildExtractHighlightBoxes();
+            UpdateExtractInfoLabel();
+            TextExtractPopup.IsOpen = true;
+            SyncTextExtractPopupPosition();
+        }
+
+        private void SyncTextExtractPopupPosition()
+        {
+            if (!_isTextExtractMode || !TextExtractPopup.IsOpen) return;
+            double cur = TextExtractPopup.HorizontalOffset;
+            TextExtractPopup.HorizontalOffset = cur + 0.01;
+            TextExtractPopup.HorizontalOffset = cur;
+        }
+
+        private bool HasCharSelection =>
+            _selAnchorBlock >= 0 && _selActiveBlock >= 0 &&
+            _selAnchorBlock < _extractedBlocks.Count && _selActiveBlock < _extractedBlocks.Count &&
+            (_extractedBlocks[_selAnchorBlock].Text?.Length ?? 0) > 0 &&
+            (_extractedBlocks[_selActiveBlock].Text?.Length ?? 0) > 0;
+
+        private void ClearCharSelection()
+        {
+            _selAnchorBlock = -1;
+            _selAnchorChar = -1;
+            _selActiveBlock = -1;
+            _selActiveChar = -1;
+        }
+
+        private void GetNormalizedCharSelection(out int startBlock, out int startChar, out int endBlock, out int endChar)
+        {
+            if (!HasCharSelection)
+            {
+                startBlock = startChar = endBlock = endChar = -1;
+                return;
+            }
+
+            if (_selAnchorBlock < _selActiveBlock || (_selAnchorBlock == _selActiveBlock && _selAnchorChar <= _selActiveChar))
+            {
+                startBlock = _selAnchorBlock;
+                startChar = _selAnchorChar;
+                endBlock = _selActiveBlock;
+                endChar = _selActiveChar;
+            }
+            else
+            {
+                startBlock = _selActiveBlock;
+                startChar = _selActiveChar;
+                endBlock = _selAnchorBlock;
+                endChar = _selAnchorChar;
+            }
+        }
+
+        private void ExitTextExtractMode()
+        {
+            if (!_isTextExtractMode) return;
+            _isTextExtractMode = false;
+            _textExtractDragging = false;
+            ClearCharSelection();
+            TextMarqueeRect.Visibility = Visibility.Collapsed;
+            TextExtractOverlay.Visibility = Visibility.Collapsed;
+            TextExtractPopup.IsOpen = false;
+            ClearExtractHighlightBorders();
+        }
+
+        private void ClearExtractHighlightBorders()
+        {
+            foreach (var bd in _extractHighlightBorders)
+                TextExtractOverlay.Children.Remove(bd);
+            _extractHighlightBorders.Clear();
+
+            foreach (var sbd in _extractSelHighlightBorders)
+                TextExtractOverlay.Children.Remove(sbd);
+            _extractSelHighlightBorders.Clear();
+
+            _extractLineDipRects.Clear();
+        }
+
+        private void RebuildExtractHighlightBoxes()
+        {
+            ClearExtractHighlightBorders();
+            var activeBmp = _showingTranslated && _translatedBitmap != null ? _translatedBitmap : _bitmap;
+            if (activeBmp == null || _extractedBlocks.Count == 0) return;
+
+            double viewW = OuterBorder.ActualWidth > 0 ? OuterBorder.ActualWidth : _baseWidthDip * _zoom;
+            double viewH = OuterBorder.ActualHeight > 0 ? OuterBorder.ActualHeight : _baseHeightDip * _zoom;
+            double sx = viewW / Math.Max(1, activeBmp.Width);
+            double sy = viewH / Math.Max(1, activeBmp.Height);
+
+            for (int i = 0; i < _extractedBlocks.Count; i++)
+            {
+                var b = _extractedBlocks[i];
+                double left = Math.Max(0, b.Bounds.X * sx);
+                double top = Math.Max(0, b.Bounds.Y * sy);
+                double w = Math.Max(6, b.Bounds.Width * sx);
+                double h = Math.Max(6, b.Bounds.Height * sy);
+                _extractLineDipRects.Add(new Rect(left, top, w, h));
+
+                var bd = new Border
+                {
+                    Width = w,
+                    Height = h,
+                    CornerRadius = new CornerRadius(3),
+                    BorderThickness = new Thickness(0.8),
+                    Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(18, 255, 255, 255)),
+                    BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(90, 56, 189, 248)),
+                    ToolTip = b.Text,
+                    IsHitTestVisible = false
+                };
+                Canvas.SetLeft(bd, left);
+                Canvas.SetTop(bd, top);
+                Panel.SetZIndex(bd, 1);
+                TextExtractOverlay.Children.Add(bd);
+                _extractHighlightBorders.Add(bd);
+            }
+            Panel.SetZIndex(TextMarqueeRect, 10);
+            RefreshExtractHighlightStyles();
+        }
+
+        private void RefreshExtractHighlightStyles()
+        {
+            foreach (var sbd in _extractSelHighlightBorders)
+                TextExtractOverlay.Children.Remove(sbd);
+            _extractSelHighlightBorders.Clear();
+
+            if (!HasCharSelection) return;
+
+            GetNormalizedCharSelection(out int sb, out int sc, out int eb, out int ec);
+            for (int b = sb; b <= eb; b++)
+            {
+                if (b < 0 || b >= _extractedBlocks.Count || b >= _extractLineDipRects.Count) continue;
+                var block = _extractedBlocks[b];
+                var spans = block.GetOrBuildCharSpans();
+                if (spans.Count == 0) continue;
+
+                int cFrom = b == sb ? Math.Max(0, Math.Min(spans.Count - 1, sc)) : 0;
+                int cTo = b == eb ? Math.Max(0, Math.Min(spans.Count - 1, ec)) : spans.Count - 1;
+                if (cTo < cFrom) continue;
+
+                var lineRect = _extractLineDipRects[b];
+                double x0 = lineRect.Left + lineRect.Width * spans[cFrom].LeftRel;
+                double x1 = lineRect.Left + lineRect.Width * spans[cTo].RightRel;
+
+                var selBox = new Border
+                {
+                    Width = Math.Max(3, x1 - x0),
+                    Height = lineRect.Height,
+                    CornerRadius = new CornerRadius(2),
+                    Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(105, 56, 189, 248)),
+                    BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(200, 14, 165, 233)),
+                    BorderThickness = new Thickness(0.8),
+                    IsHitTestVisible = false
+                };
+                Canvas.SetLeft(selBox, x0);
+                Canvas.SetTop(selBox, lineRect.Top);
+                Panel.SetZIndex(selBox, 5);
+                TextExtractOverlay.Children.Add(selBox);
+                _extractSelHighlightBorders.Add(selBox);
+            }
+        }
+
+        private void UpdateExtractInfoLabel()
+        {
+            if (HasCharSelection)
+            {
+                string sel = GetSelectedOrAllExtractedText(preferSelected: true);
+                TextExtractInfo.Text = $"已选 {sel.Length} 字";
+            }
+            else
+            {
+                TextExtractInfo.Text = $"共 {_extractedBlocks.Count} 行 · 拖选局部";
+            }
+        }
+
+        private string GetSelectedOrAllExtractedText(bool preferSelected)
+        {
+            if (preferSelected && HasCharSelection)
+            {
+                GetNormalizedCharSelection(out int sb, out int sc, out int eb, out int ec);
+                var fragments = new List<OCRLibrary.OcrTextBlock>();
+                for (int b = sb; b <= eb; b++)
+                {
+                    if (b < 0 || b >= _extractedBlocks.Count) continue;
+                    var block = _extractedBlocks[b];
+                    string txt = block.Text ?? "";
+                    if (txt.Length == 0) continue;
+
+                    int cFrom = b == sb ? Math.Max(0, Math.Min(txt.Length - 1, sc)) : 0;
+                    int cTo = b == eb ? Math.Max(0, Math.Min(txt.Length - 1, ec)) : txt.Length - 1;
+                    if (cTo < cFrom) continue;
+
+                    string slice = txt.Substring(cFrom, cTo - cFrom + 1);
+                    if (string.IsNullOrEmpty(slice)) continue;
+
+                    var spans = block.GetOrBuildCharSpans();
+                    float lRel = spans.Count == txt.Length ? spans[cFrom].LeftRel : 0f;
+                    float rRel = spans.Count == txt.Length ? spans[cTo].RightRel : 1f;
+                    int bx = block.Bounds.X + (int)Math.Floor(block.Bounds.Width * lRel);
+                    int bw = Math.Max(1, (int)Math.Ceiling(block.Bounds.Width * (rRel - lRel)));
+
+                    fragments.Add(new OCRLibrary.OcrTextBlock
+                    {
+                        Bounds = new Rectangle(bx, block.Bounds.Y, bw, block.Bounds.Height),
+                        Text = slice
+                    });
+                }
+                return QuickOcrService.FormatBlocksAsText(fragments);
+            }
+            return QuickOcrService.FormatBlocksAsText(_extractedBlocks);
+        }
+
+        private void CopyExtractedText(bool preferSelected)
+        {
+            string text = GetSelectedOrAllExtractedText(preferSelected);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ShowToast("没有可复制的文字");
+                return;
+            }
+            try { Clipboard.SetText(text); } catch { }
+            string tip = text.Replace("\r", "").Replace("\n", " ");
+            if (tip.Length > 28) tip = tip.Substring(0, 28) + "…";
+            ShowToast($"已复制 {text.Length} 字：「{tip}」");
+        }
+
+        private void TextExtractOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isTextExtractMode) return;
+            Point pos = e.GetPosition(TextExtractOverlay);
+
+            if (e.ClickCount == 3)
+            {
+                var (hb, _) = HitTestCharAtPoint(pos, clampNearest: false);
+                if (hb >= 0 && hb < _extractedBlocks.Count)
+                {
+                    int len = _extractedBlocks[hb].Text?.Length ?? 0;
+                    if (len > 0)
+                    {
+                        _selAnchorBlock = hb; _selAnchorChar = 0;
+                        _selActiveBlock = hb; _selActiveChar = len - 1;
+                        RefreshExtractHighlightStyles();
+                        UpdateExtractInfoLabel();
+                    }
+                }
+                e.Handled = true;
+                return;
+            }
+
+            if (e.ClickCount == 2)
+            {
+                var (hb, hc) = HitTestCharAtPoint(pos, clampNearest: false);
+                if (hb >= 0 && hc >= 0)
+                {
+                    SelectWordAt(hb, hc);
+                    RefreshExtractHighlightStyles();
+                    UpdateExtractInfoLabel();
+                }
+                else
+                {
+                    CopyExtractedText(preferSelected: false);
+                }
+                e.Handled = true;
+                return;
+            }
+
+            bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+            if (shift && _selAnchorBlock >= 0)
+            {
+                var (hb, hc) = HitTestCharAtPoint(pos, clampNearest: true);
+                if (hb >= 0 && hc >= 0)
+                {
+                    _selActiveBlock = hb;
+                    _selActiveChar = hc;
+                    RefreshExtractHighlightStyles();
+                    UpdateExtractInfoLabel();
+                }
+                e.Handled = true;
+                return;
+            }
+
+            _textExtractDragging = true;
+            _textExtractDragStart = pos;
+            TextMarqueeRect.Visibility = Visibility.Collapsed;
+            TextExtractOverlay.CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void TextExtractOverlay_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isTextExtractMode || !_textExtractDragging) return;
+            Point pos = e.GetPosition(TextExtractOverlay);
+            if ((pos - _textExtractDragStart).Length < 3.0) return;
+
+            var (ab, ac) = HitTestCharAtPoint(_textExtractDragStart, clampNearest: true);
+            var (fb, fc) = HitTestCharAtPoint(pos, clampNearest: true);
+            if (ab >= 0 && ac >= 0 && fb >= 0 && fc >= 0)
+            {
+                _selAnchorBlock = ab;
+                _selAnchorChar = ac;
+                _selActiveBlock = fb;
+                _selActiveChar = fc;
+                RefreshExtractHighlightStyles();
+                UpdateExtractInfoLabel();
+            }
+        }
+
+        private void TextExtractOverlay_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isTextExtractMode || !_textExtractDragging) return;
+            _textExtractDragging = false;
+            TextExtractOverlay.ReleaseMouseCapture();
+            TextMarqueeRect.Visibility = Visibility.Collapsed;
+
+            Point pos = e.GetPosition(TextExtractOverlay);
+            if ((pos - _textExtractDragStart).Length < 3.0)
+            {
+                ClearCharSelection();
+                RefreshExtractHighlightStyles();
+                UpdateExtractInfoLabel();
+            }
+            e.Handled = true;
+        }
+
+        private void SelectWordAt(int blockIdx, int charIdx)
+        {
+            if (blockIdx < 0 || blockIdx >= _extractedBlocks.Count) return;
+            string txt = _extractedBlocks[blockIdx].Text ?? "";
+            if (charIdx < 0 || charIdx >= txt.Length) return;
+
+            static int CharGroup(char ch)
+            {
+                if (char.IsWhiteSpace(ch)) return 0;
+                if (ch <= 0x007E && (char.IsLetterOrDigit(ch) || ch == '_' || ch == '-' || ch == '.')) return 1;
+                if (ch <= 0x007E) return 2;
+                return 3;
+            }
+
+            int grp = CharGroup(txt[charIdx]);
+            int s = charIdx;
+            int e = charIdx;
+            while (s > 0 && CharGroup(txt[s - 1]) == grp) s--;
+            while (e < txt.Length - 1 && CharGroup(txt[e + 1]) == grp) e++;
+            _selAnchorBlock = blockIdx;
+            _selAnchorChar = s;
+            _selActiveBlock = blockIdx;
+            _selActiveChar = e;
+        }
+
+        private (int BlockIdx, int CharIdx) HitTestCharAtPoint(Point pos, bool clampNearest)
+        {
+            if (_extractLineDipRects.Count == 0) return (-1, -1);
+
+            int bestB = -1;
+            double bestScore = double.MaxValue;
+            for (int i = 0; i < _extractLineDipRects.Count; i++)
+            {
+                var r = _extractLineDipRects[i];
+                double dy = pos.Y < r.Top ? r.Top - pos.Y : (pos.Y > r.Bottom ? pos.Y - r.Bottom : 0);
+                double dx = pos.X < r.Left ? r.Left - pos.X : (pos.X > r.Right ? pos.X - r.Right : 0);
+                double score = dy * 4.0 + dx;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestB = i;
+                }
+            }
+
+            if (bestB < 0) return (-1, -1);
+            var hitRect = _extractLineDipRects[bestB];
+            if (!clampNearest)
+            {
+                double vTol = Math.Max(8, hitRect.Height * 0.35);
+                if (pos.Y < hitRect.Top - vTol || pos.Y > hitRect.Bottom + vTol ||
+                    pos.X < hitRect.Left - 8 || pos.X > hitRect.Right + 8)
+                {
+                    return (-1, -1);
+                }
+            }
+
+            var spans = _extractedBlocks[bestB].GetOrBuildCharSpans();
+            if (spans.Count == 0) return (-1, -1);
+
+            double rel = (pos.X - hitRect.Left) / Math.Max(1.0, hitRect.Width);
+            rel = Math.Max(0.0, Math.Min(1.0, rel));
+
+            int bestC = 0;
+            double bestDist = double.MaxValue;
+            for (int c = 0; c < spans.Count; c++)
+            {
+                double l = spans[c].LeftRel;
+                double rr = spans[c].RightRel;
+                if (rel >= l && rel <= rr)
+                    return (bestB, c);
+
+                double mid = (l + rr) * 0.5;
+                double d = Math.Abs(rel - mid);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestC = c;
+                }
+            }
+            return (bestB, bestC);
+        }
+
+        private void TextExtractOverlay_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isTextExtractMode) return;
+            ExitTextExtractMode();
+            e.Handled = true;
+        }
+
+        private void ExtractTextOverlay_Click(object sender, RoutedEventArgs e) => _ = EnterTextExtractModeAsync(copyAllOnly: false);
+        private void QuickCopyAllText_Click(object sender, RoutedEventArgs e) => _ = EnterTextExtractModeAsync(copyAllOnly: true);
+        private void CopySelectedExtracted_Click(object sender, RoutedEventArgs e) => CopyExtractedText(preferSelected: true);
+        private void CopyAllExtracted_Click(object sender, RoutedEventArgs e) => CopyExtractedText(preferSelected: false);
+        private void ExitTextExtract_Click(object sender, RoutedEventArgs e) => ExitTextExtractMode();
+
+        private void TranslateSelectedExtracted_Click(object sender, RoutedEventArgs e)
+        {
+            string text = GetSelectedOrAllExtractedText(preferSelected: true);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                ShowToast("没有可翻译的文字");
+                return;
+            }
+            GlobalOCRWindow.ShowAtCursor(text);
+        }
+
+        private async void DownloadRapidModel_Click(object sender, RoutedEventArgs e)
+        {
+            DownloadRapidModelBtn.IsEnabled = false;
+            var progress = new Progress<(string Stage, double Percent)>(p =>
+            {
+                TextExtractInfo.Text = $"{p.Stage} ({p.Percent:F0}%)";
+            });
+            var (ok, msg) = await OCRLibrary.RapidModelManager.DownloadModelsAsync(progress);
+            DownloadRapidModelBtn.IsEnabled = true;
+            ShowToast(msg);
+            if (ok)
+            {
+                _hasExtractedCache = false;
+                await EnterTextExtractModeAsync(copyAllOnly: false);
+            }
         }
 
         private void DecodeQrFromPin()
@@ -752,6 +1340,7 @@ namespace MisakaTranslator_WPF
         private void ToggleOriginalView()
         {
             if (_translatedSource == null || _bitmapSource == null) return;
+            ExitTextExtractMode();
             _showingTranslated = !_showingTranslated;
             PinImage.Source = _showingTranslated ? _translatedSource : _bitmapSource;
             HoverToggleBtn.Content = _showingTranslated ? "看原图" : "看译图";
@@ -834,6 +1423,11 @@ namespace MisakaTranslator_WPF
             Width = _baseWidthDip + BorderMarginTotal;
             Height = _baseHeightDip + BorderMarginTotal;
             ApplyCornerRadiusVisuals();
+            if (_isTextExtractMode)
+            {
+                RebuildExtractHighlightBoxes();
+                SyncTextExtractPopupPosition();
+            }
             ShowToast("100%");
         }
 
@@ -960,6 +1554,7 @@ namespace MisakaTranslator_WPF
 
         private void Window_Closed(object sender, EventArgs e)
         {
+            TextExtractPopup.IsOpen = false;
             PinGroupManager.Unregister(this);
             _toastTimer?.Stop();
             _bitmap?.Dispose();

@@ -188,5 +188,160 @@ namespace OCRLibrary
             }
             catch { }
         }
+
+        /// <summary>
+        /// 静默本地识别（不弹系统设置弹窗），按优先级匹配系统已安装的 OCR 语言包并附带小图放大提升识别率
+        /// </summary>
+        public static async Task<(List<OcrTextBlock> Blocks, string UsedLangTag, string Error)> RecognizeSilentWithBoundsAsync(
+            Bitmap img, string preferredLang)
+        {
+            var blocks = new List<OcrTextBlock>();
+            if (img == null)
+                return (blocks, "", "输入图片为空");
+
+            try
+            {
+                var avail = OcrEngine.AvailableRecognizerLanguages;
+                if (avail == null || avail.Count == 0)
+                    return (blocks, "", "当前系统未安装任何 Windows OCR 语言包");
+
+                var helper = new WindowsOCR();
+                helper.SetOCRSourceLang(preferredLang);
+                string prefTag = helper.srcLangCode;
+
+                var candidates = new List<Language>();
+                void TryAddPrefix(string prefix)
+                {
+                    if (string.IsNullOrWhiteSpace(prefix)) return;
+                    foreach (var l in avail)
+                    {
+                        if ((string.Equals(l.LanguageTag, prefix, StringComparison.OrdinalIgnoreCase) ||
+                             l.LanguageTag.StartsWith(prefix.Split('-')[0], StringComparison.OrdinalIgnoreCase)) &&
+                            !candidates.Contains(l))
+                        {
+                            candidates.Add(l);
+                        }
+                    }
+                }
+
+                TryAddPrefix(prefTag);
+                TryAddPrefix("zh-Hans");
+                TryAddPrefix("en");
+                TryAddPrefix("ja");
+                foreach (var l in avail)
+                {
+                    if (!candidates.Contains(l))
+                        candidates.Add(l);
+                }
+
+                float scale = (Math.Min(img.Width, img.Height) < 80 && Math.Max(img.Width, img.Height) < 600) ? 2f : 1f;
+                Bitmap workBmp = img;
+                if (scale > 1f)
+                {
+                    workBmp = new Bitmap((int)Math.Round(img.Width * scale), (int)Math.Round(img.Height * scale));
+                    using var g = Graphics.FromImage(workBmp);
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(img, 0, 0, workBmp.Width, workBmp.Height);
+                }
+
+                try
+                {
+                    using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                    workBmp.Save(stream.AsStream(), ImageFormat.Bmp);
+                    stream.Seek(0);
+                    var decoder = await BitmapDecoder.CreateAsync(stream);
+                    using var softBmp = await decoder.GetSoftwareBitmapAsync();
+
+                    // 先试首选语言；若无结果则尝试其余已装语言，取文本最多者
+                    List<OcrTextBlock> bestBlocks = blocks;
+                    string bestTag = "";
+                    int bestChars = 0;
+
+                    int maxTry = Math.Min(3, candidates.Count);
+                    for (int i = 0; i < maxTry; i++)
+                    {
+                        var lang = candidates[i];
+                        var eng = OcrEngine.TryCreateFromLanguage(lang);
+                        if (eng == null) continue;
+                        var res = await eng.RecognizeAsync(softBmp);
+                        var curBlocks = new List<OcrTextBlock>();
+                        int chars = 0;
+                        foreach (var line in res.Lines)
+                        {
+                            if (line.Words.Count == 0) continue;
+                            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+                            foreach (var w in line.Words)
+                            {
+                                var r = w.BoundingRect;
+                                if (r.X < minX) minX = r.X;
+                                if (r.Y < minY) minY = r.Y;
+                                if (r.X + r.Width > maxX) maxX = r.X + r.Width;
+                                if (r.Y + r.Height > maxY) maxY = r.Y + r.Height;
+                            }
+                            string txt = line.Text?.Trim() ?? "";
+                            if (txt.Length == 0) continue;
+                            int x = Math.Max(0, (int)Math.Floor(minX / scale));
+                            int y = Math.Max(0, (int)Math.Floor(minY / scale));
+                            int wPx = Math.Max(2, (int)Math.Ceiling((maxX - minX) / scale));
+                            int hPx = Math.Max(2, (int)Math.Ceiling((maxY - minY) / scale));
+
+                            // 基于 OcrWord 精确边界构造字符水平分布
+                            var wordSpans = new List<OcrCharSpan>(txt.Length);
+                            double spanW = Math.Max(1.0, maxX - minX);
+                            int cursor = 0;
+                            float prevRightRel = 0f;
+                            foreach (var word in line.Words)
+                            {
+                                string wTxt = word.Text ?? "";
+                                if (wTxt.Length == 0) continue;
+                                int idx = txt.IndexOf(wTxt, cursor, StringComparison.Ordinal);
+                                if (idx < 0) continue;
+
+                                float wLeft = (float)Math.Max(0.0, (word.BoundingRect.X - minX) / spanW);
+                                float wRight = (float)Math.Min(1.0, (word.BoundingRect.X + word.BoundingRect.Width - minX) / spanW);
+                                if (idx > cursor)
+                                    wordSpans.AddRange(OcrTextBlock.BuildWeightedCharSpans(txt.Substring(cursor, idx - cursor), prevRightRel, wLeft));
+                                wordSpans.AddRange(OcrTextBlock.BuildWeightedCharSpans(wTxt, wLeft, wRight));
+                                prevRightRel = wRight;
+                                cursor = idx + wTxt.Length;
+                            }
+                            if (cursor < txt.Length)
+                                wordSpans.AddRange(OcrTextBlock.BuildWeightedCharSpans(txt.Substring(cursor), prevRightRel, 1f));
+
+                            chars += txt.Length;
+                            curBlocks.Add(new OcrTextBlock
+                            {
+                                Bounds = new Rectangle(x, y, wPx, hPx),
+                                Text = txt,
+                                LineCount = 1,
+                                SourceLineHeight = hPx,
+                                IsVertical = hPx > wPx * 2.2 && txt.Length >= 2,
+                                CharSpans = wordSpans.Count == txt.Length ? wordSpans : null
+                            });
+                        }
+
+                        if (chars > bestChars)
+                        {
+                            bestChars = chars;
+                            bestBlocks = curBlocks;
+                            bestTag = lang.LanguageTag;
+                        }
+                        if (i == 0 && chars >= 4)
+                            break;
+                    }
+
+                    return (bestBlocks, bestTag, "");
+                }
+                finally
+                {
+                    if (!ReferenceEquals(workBmp, img))
+                        workBmp.Dispose();
+                }
+            }
+            catch (Exception ex)
+            {
+                return (blocks, "", ex.Message);
+            }
+        }
     }
 }

@@ -16,6 +16,7 @@ namespace OCRLibrary
 
         static OCRCommon()
         {
+            lstOCR.Add("RapidOCR");
             if (Environment.OSVersion.Version.Build >= 10240)
             {
                 lstOCR.Add("WindowsOCR");
@@ -31,6 +32,8 @@ namespace OCRLibrary
         {
             switch (ocr)
             {
+                case "RapidOCR":
+                    return new RapidOnnxOCR();
                 case "BaiduOCR":
                     return new BaiduGeneralOCR();
                 case "BaiduFanyiOCR":

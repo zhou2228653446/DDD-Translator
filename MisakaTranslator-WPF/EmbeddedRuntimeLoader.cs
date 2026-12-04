@@ -19,6 +19,7 @@ namespace MisakaTranslator_WPF
         private const string NativePrefixX64 = "DDD.Embedded.Native.x64.";
         private const string NativePrefixX86 = "DDD.Embedded.Native.x86.";
         private const string ToolPrefix = "DDD.Embedded.Tool.";
+        private const string ModelPrefix = "DDD.Embedded.Model.";
         private const string GzSuffix = ".gz";
 
         private static readonly object SyncRoot = new object();
@@ -76,6 +77,13 @@ namespace MisakaTranslator_WPF
                 string archDir = Path.Combine(rootDir, Environment.Is64BitProcess ? "x64" : "x86");
                 Directory.CreateDirectory(archDir);
 
+                string modelDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "DDDTranslator",
+                    "ocr_models",
+                    "ppocrv4");
+                bool hasEmbeddedModels = false;
+
                 bool hasNative = false;
                 foreach (string resName in _resourceNames)
                 {
@@ -96,7 +104,18 @@ namespace MisakaTranslator_WPF
                         if (string.Equals(fileName, "KeyboardMouseMonitor.exe", StringComparison.OrdinalIgnoreCase))
                             AppDomain.CurrentDomain.SetData("KeyboardMouseMonitorPath", targetPath);
                     }
+                    else if (resName.StartsWith(ModelPrefix, StringComparison.OrdinalIgnoreCase) &&
+                             resName.EndsWith(GzSuffix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Directory.CreateDirectory(modelDir);
+                        string fileName = resName.Substring(ModelPrefix.Length, resName.Length - ModelPrefix.Length - GzSuffix.Length);
+                        string targetPath = Path.Combine(modelDir, fileName);
+                        ExtractIfNeeded(resName, targetPath);
+                        hasEmbeddedModels = true;
+                    }
                 }
+                if (hasEmbeddedModels)
+                    AppDomain.CurrentDomain.SetData("RapidOcrModelDir", modelDir);
 
                 if (hasNative)
                 {
@@ -109,6 +128,7 @@ namespace MisakaTranslator_WPF
                     TryPreload(Path.Combine(archDir, "e_sqlite3.dll"));
                     TryPreload(Path.Combine(archDir, "leptonica-1.82.0.dll"));
                     TryPreload(Path.Combine(archDir, "tesseract52.dll"));
+                    TryPreload(Path.Combine(archDir, "onnxruntime.dll"));
                 }
             }
             catch

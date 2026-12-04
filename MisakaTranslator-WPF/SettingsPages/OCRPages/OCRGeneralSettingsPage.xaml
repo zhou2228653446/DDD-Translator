@@ -25,12 +25,18 @@
                     <hc:ComboBox Name="OCRLangCombox" Margin="0,0,0,12" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
                                  hc:InfoElement.Title="{StaticResource ChooseHandleFuncPage_OCRLangCBox}" HorizontalAlignment="Left" SelectionChanged="OCRLangCombox_SelectionChanged"/>
                     <hc:ComboBox x:Name="BackfillModeCombo" Width="400" hc:InfoElement.TitleWidth="140" hc:InfoElement.TitlePlacement="Left"
-                                 hc:InfoElement.Title="默认原位回填策略" HorizontalAlignment="Left" SelectionChanged="BackfillModeCombo_SelectionChanged">
+                                 hc:InfoElement.Title="默认原位回填策略" HorizontalAlignment="Left" SelectionChanged="BackfillModeCombo_SelectionChanged" Margin="0,0,0,12">
                         <ComboBoxItem Content="单区直接回填（框选整块译文覆盖）" Tag="Single"/>
                         <ComboBoxItem Content="多块定位 · 视觉大模型 (VLM)" Tag="VlmMulti"/>
+                        <ComboBoxItem Content="多块定位 · RapidOCR (离线 PP-OCRv4)" Tag="RapidOcrMulti"/>
                         <ComboBoxItem Content="多块定位 · WindowsOCR" Tag="WindowsOcrMulti"/>
                         <ComboBoxItem Content="多块定位 · TesseractOCR" Tag="TesseractMulti"/>
                     </hc:ComboBox>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="RapidModelStatusText" FontSize="12" Foreground="{StaticResource AppTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button x:Name="RapidDownloadBtn" Content="一键下载 PP-OCRv4 模型 (~15.4 MB)" Style="{StaticResource SoftPillButton}"
+                                Padding="12,5" FontSize="12" Click="RapidDownloadBtn_Click"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

@@ -5,7 +5,7 @@
 <p align="center">
   <b>集成专业截图贴图、取色标注、OCR 原图译文回填、大模型/多引擎实时翻译与游戏 Hook 的 Windows 桌面工具</b>
   <br>
-  <b>单文件绿色便携（~14.5 MB） | .NET Framework 4.7.2 | GPL-3.0</b>
+  <b>单文件绿色便携（~36.9 MB，内置离线高精度 OCR） | .NET Framework 4.7.2 | GPL-3.0</b>
 </p>
 
 <p align="center">
@@ -30,8 +30,8 @@
 * **桌面置顶贴图（PinWindow）**：支持自由缩放、透明度调节、局部裁剪、缩略图折叠/展开（`M`）以及 `White` / `Transparent` / `Checker`（棋盘格）/ `Dark` 四种查看底色。
 * **多贴图编排**：支持 `Ctrl+Click` 多选、`Ctrl+A` 全选，同步联动平移、左对齐/顶对齐、水平均匀分布、网格平铺、批量透明度与批量关闭，以及 `H` 键 Solo 独奏模式（隐藏其他贴图与无损恢复）。
 
-### 3. OCR、原图译文回填与漫画辅助
-* **多 OCR 引擎**：内置 **Windows OCR**、可选离线 **TesseractOCR** 以及在线 OCR；保留高精度字块边界、对齐方式与字号信息。
+### 3. 微信同款本地提字、OCR 回填与漫画辅助
+* **微信同款看图局部划词提字（纯离线）**：截图点「提字 (`E`)」或贴图按 `E` 即可直接在图上用鼠标**按字精准拖拽划选**局部文字、`Ctrl+C` 仅复制选中片段；内置 **PP-OCRv4 Mobile ONNX** 离线引擎（与 ONNX Runtime 打包进单文件，完全免模型下载、零联网、不走大模型），也可兼容 **Windows OCR** / **TesseractOCR**。
 * **智能原图回填（Backfill）**：结合采样背景色修补、区域背景重绘、字体大小与对齐方式自适应拟合，将译文自然回填至原图对应位置并直接贴图对照。
 * **漫画翻译阅读**：支持键盘翻页、右开本模式、`Ctrl+滚轮` 缩放、页码指示、预加载缓存与阅读位置记忆。
 
@@ -40,7 +40,7 @@
 * **丰富传统引擎与游戏 Hook**：兼容原有各类在线/离线翻译引擎、MeCab 分词词典、Textractor 游戏文本 Hook 抓取、SQL 参数化游戏库与可配置文本修复/语音朗读（TTS）。
 
 ### 5. 单文件绿色打包
-* 基于 `net472` 采用嵌入式压缩资源与启动期动态加载方案（[EmbeddedRuntimeLoader.cs](MisakaTranslator-WPF/EmbeddedRuntimeLoader.cs)），无需额外随身携带大量 DLL 目录，直接拷贝生成的单个 `DDD截图·翻译助手.exe`（约 14.5 MB）即可在安装有 .NET Framework 4.7.2+ 的 Windows 10/11 上运行。
+* 基于 `net472` 采用嵌入式压缩资源与启动期动态加载方案（[EmbeddedRuntimeLoader.cs](MisakaTranslator-WPF/EmbeddedRuntimeLoader.cs)），将托管依赖、原生运行库（含 `onnxruntime.dll`）与 **PP-OCRv4 离线模型**一并打入单个 `DDD截图·翻译助手.exe`（约 36.9 MB），在安装有 .NET Framework 4.7.2+ 的 Windows 10/11 上拷贝单文件即完全断网开箱即用。
 
 ---
 

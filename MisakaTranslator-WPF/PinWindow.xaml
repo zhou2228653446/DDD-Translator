@@ -28,10 +28,13 @@
             <MenuItem x:Name="CopyFileMenuItem" Header="复制图像为文件 (Ctrl+Alt+C)" Click="CopyFileMenuItem_Click"/>
             <MenuItem x:Name="SaveMenuItem" Header="另存为 PNG (Ctrl+S)" Click="SaveMenuItem_Click"/>
             <Separator/>
+            <MenuItem x:Name="ExtractTextMenuItem" Header="提取图中文字 / 划词复制 (E)" Click="ExtractTextOverlay_Click"/>
+            <MenuItem x:Name="CopyAllTextMenuItem" Header="仅提字并复制全部 (Shift+E)" Click="QuickCopyAllText_Click"/>
             <MenuItem x:Name="OcrMenuItem" Header="OCR 识别并翻译" Click="OcrMenuItem_Click"/>
             <MenuItem x:Name="QrMenuItem" Header="识别二维码 / 条形码 (Q)" Click="QrMenuItem_Click"/>
             <MenuItem x:Name="BackfillSubMenu" Header="原位回填译文">
                 <MenuItem Header="多块 · 视觉大模型 (VLM)" Click="PinBackfill_Click" Tag="VlmMulti"/>
+                <MenuItem Header="多块 · RapidOCR (离线高精度)" Click="PinBackfill_Click" Tag="RapidOcrMulti"/>
                 <MenuItem Header="多块 · WindowsOCR" Click="PinBackfill_Click" Tag="WindowsOcrMulti"/>
                 <MenuItem Header="多块 · TesseractOCR" Click="PinBackfill_Click" Tag="TesseractMulti"/>
             </MenuItem>
@@ -97,12 +100,47 @@
                 </Border>
             </Canvas>
 
+            <!-- 微信同款看图提字 / 划词交互覆盖层 -->
+            <Canvas x:Name="TextExtractOverlay" Visibility="Collapsed" Background="#10000000" Cursor="IBeam"
+                    MouseLeftButtonDown="TextExtractOverlay_MouseLeftButtonDown"
+                    MouseMove="TextExtractOverlay_MouseMove"
+                    MouseLeftButtonUp="TextExtractOverlay_MouseLeftButtonUp"
+                    MouseRightButtonDown="TextExtractOverlay_MouseRightButtonDown">
+                <Rectangle x:Name="TextMarqueeRect" Stroke="#38BDF8" StrokeThickness="1.2" StrokeDashArray="4,2"
+                           Fill="#2438BDF8" Visibility="Collapsed" IsHitTestVisible="False"/>
+            </Canvas>
+
+            <!-- 独立悬浮工具条：弹出在图片外侧下方（贴底时自动上翻），零遮挡原图 -->
+            <Popup x:Name="TextExtractPopup"
+                   PlacementTarget="{Binding ElementName=OuterBorder}"
+                   Placement="Bottom"
+                   VerticalOffset="6"
+                   HorizontalOffset="0"
+                   AllowsTransparency="True"
+                   StaysOpen="True"
+                   PopupAnimation="Fade">
+                <Border Background="#F21B1D30" BorderBrush="#494E73" BorderThickness="1" CornerRadius="10"
+                        Padding="8,4" Margin="2">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="TextExtractInfo" Foreground="#CBD5E1" FontSize="11" VerticalAlignment="Center" Margin="2,0,8,0"/>
+                        <Button Style="{StaticResource DarkHudButton}" Padding="6,2.5" FontSize="11.5" Click="CopySelectedExtracted_Click" Foreground="#4ADE80" Content="复制所选" ToolTip="复制当前所选片段 (Ctrl+C)"/>
+                        <Button Style="{StaticResource DarkHudButton}" Padding="6,2.5" FontSize="11.5" Click="CopyAllExtracted_Click" Foreground="#93C5FD" Content="全复制"/>
+                        <Button Style="{StaticResource DarkHudButton}" Padding="6,2.5" FontSize="11.5" Click="TranslateSelectedExtracted_Click" Foreground="#FBBF24" Content="翻译"/>
+                        <Button x:Name="DownloadRapidModelBtn" Style="{StaticResource DarkHudButton}" Padding="6,2.5" FontSize="11.5" Click="DownloadRapidModel_Click" Foreground="#C4B5FD" Content="下载高精度模型" Visibility="Collapsed"/>
+                        <Button Style="{StaticResource DarkHudButton}" Padding="6,2.5" FontSize="11.5" Click="ExitTextExtract_Click" Foreground="#F87171" Content="退出" ToolTip="退出划词模式 (Esc / 右键)"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
             <!-- 悬停快捷操作胶囊 -->
             <Border x:Name="HoverBar" Background="#EB1B1D30" CornerRadius="10" Padding="5,2.5"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="HoverToggleBtn" Style="{StaticResource DarkHudButton}" Padding="7,4" Click="ToggleOriginal_Click"
                             Content="原/译" FontSize="11" ToolTip="切换原图与译后图 (V)" Visibility="Collapsed"/>
+                    <Button x:Name="HoverExtractBtn" Style="{StaticResource DarkHudButton}" Padding="6,4" Click="ExtractTextOverlay_Click" ToolTip="本地提取文字 / 划词复制 (E)">
+                        <Path Data="{StaticResource IconScanText}" Fill="#4ADE80" Width="12" Height="12" Stretch="Uniform"/>
+                    </Button>
                     <Button x:Name="HoverCropBtn" Style="{StaticResource DarkHudButton}" Padding="6,4" Click="CropMenuItem_Click" ToolTip="框选裁剪 (X)">
                         <Path Data="{StaticResource IconCrop}" Fill="#38BDF8" Width="12" Height="12" Stretch="Uniform"/>
                     </Button>

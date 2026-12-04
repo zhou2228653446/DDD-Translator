@@ -1745,6 +1745,11 @@ namespace MisakaTranslator_WPF
                 ExecuteQrDecode();
                 e.Handled = true;
             }
+            else if (e.Key == Key.E && !ctrl && !alt)
+            {
+                ExecuteQuickExtract(openPinOverlay: !shift);
+                e.Handled = true;
+            }
             else if (e.Key == Key.R)
             {
                 CycleCornerRadius();
@@ -2159,6 +2164,12 @@ namespace MisakaTranslator_WPF
         }
 
         private void PinBtn_Click(object sender, RoutedEventArgs e) => ExecutePin();
+        private void ExtractBtn_Click(object sender, RoutedEventArgs e) => ExecuteQuickExtract(openPinOverlay: true);
+        private void ExtractPinBtn_Click(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            ExecuteQuickExtract(openPinOverlay: false);
+        }
         private void QrBtn_Click(object sender, RoutedEventArgs e) => ExecuteQrDecode();
         private void OcrBtn_Click(object sender, RoutedEventArgs e) => ExecuteOcrTranslate();
         private void BackfillBtn_Click(object sender, RoutedEventArgs e) => ExecuteDirectBackfill();
@@ -2226,6 +2237,47 @@ namespace MisakaTranslator_WPF
             var pin = new PinWindow(joined, showLeft, showTop);
             pin.Show();
             pin.SetWorkingToast($"扫码成功 · 已复制 ({codes[0].Format})");
+        }
+
+        private async void ExecuteQuickExtract(bool openPinOverlay)
+        {
+            RecordCompletedSelection();
+            var cropped = CropSelectedBitmap(false);
+            if (cropped == null)
+            {
+                Close();
+                return;
+            }
+
+            var pxRect = GetPhysicalCropRect();
+            int physLeft = _virtualBounds.Left + pxRect.X;
+            int physTop = _virtualBounds.Top + pxRect.Y;
+            Close();
+
+            if (openPinOverlay)
+            {
+                var pin = PinWindow.FromPhysicalBounds(cropped, physLeft, physTop, pxRect.Width, pxRect.Height, _cornerRadius);
+                pin.Show();
+                pin.StartTextExtractMode(copyAllOnly: false);
+                return;
+            }
+
+            using (cropped)
+            {
+                var res = await QuickOcrService.ExtractAsync(cropped);
+                if (res.Ok && !string.IsNullOrWhiteSpace(res.Text))
+                {
+                    try { System.Windows.Clipboard.SetText(res.Text); } catch { }
+                    string preview = res.Text.Replace("\r", "").Replace("\n", " ");
+                    if (preview.Length > 48)
+                        preview = preview.Substring(0, 48) + "…";
+                    HandyControl.Controls.Growl.SuccessGlobal($"{res.Message}\n{preview}");
+                }
+                else
+                {
+                    HandyControl.Controls.Growl.WarningGlobal(string.IsNullOrWhiteSpace(res.Message) ? "未检测到可提取文字" : res.Message);
+                }
+            }
         }
 
         private void ExecuteSave()

@@ -42,6 +42,7 @@
     <PackageReference Include="HandyControl" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzer" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" GeneratePathProperty="true" />
     <PackageReference Include="TesseractOCR" Aliases="Tesseract" />
     <PackageReference Include="ZXing.Net" />
   </ItemGroup>
@@ -95,6 +96,10 @@
               {
                   logicalName = "DDD.Embedded.Tool.KeyboardMouseMonitor.exe.gz";
               }
+              else if (string.Equals(ext, ".onnx", StringComparison.OrdinalIgnoreCase))
+              {
+                  logicalName = "DDD.Embedded.Model." + fileName + ".gz";
+              }
               else if (string.Equals(ext, ".dll", StringComparison.OrdinalIgnoreCase))
               {
                   if (subDir.IndexOf("x64", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -140,15 +145,93 @@
     </Task>
   </UsingTask>
 
+  <UsingTask TaskName="EnsureOcrModelsForSingleExe" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <TargetDir ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Net" />
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+          Directory.CreateDirectory(TargetDir);
+          ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+          var specs = new[]
+          {
+              new { Name = "ch_PP-OCRv4_det_mobile.onnx", MinBytes = 1000000L, Urls = new[] {
+                  "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx",
+                  "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_mobile.onnx" } },
+              new { Name = "ch_ppocr_mobile_v2.0_cls_mobile.onnx", MinBytes = 200000L, Urls = new[] {
+                  "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv3/ch_ppocr_mobile_v2.0_cls_train.onnx",
+                  "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx" } },
+              new { Name = "ch_PP-OCRv4_rec_mobile.onnx", MinBytes = 2000000L, Urls = new[] {
+                  "https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_rec_infer.onnx",
+                  "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/rec/ch_PP-OCRv4_rec_mobile.onnx" } }
+          };
+
+          using (var wc = new WebClient())
+          {
+              wc.Headers.Add("User-Agent", "DDDTranslator-Build/3.0");
+              foreach (var s in specs)
+              {
+                  string dest = Path.Combine(TargetDir, s.Name);
+                  if (File.Exists(dest) && new FileInfo(dest).Length >= s.MinBytes)
+                      continue;
+
+                  Exception lastEx = null;
+                  bool ok = false;
+                  foreach (var u in s.Urls)
+                  {
+                      string tmp = dest + ".tmp";
+                      try
+                      {
+                          wc.DownloadFile(u, tmp);
+                          if (File.Exists(tmp) && new FileInfo(tmp).Length >= s.MinBytes)
+                          {
+                              if (File.Exists(dest)) File.Delete(dest);
+                              File.Move(tmp, dest);
+                              ok = true;
+                              break;
+                          }
+                      }
+                      catch (Exception ex) { lastEx = ex; }
+                      finally { if (File.Exists(tmp)) File.Delete(tmp); }
+                  }
+                  if (!ok)
+                      throw new Exception("Failed to download ONNX model " + s.Name + ": " + (lastEx != null ? lastEx.Message : ""));
+              }
+          }
+        ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="EnsureSingleExeOcrModels"
+          BeforeTargets="EmbedSingleFileDependencies"
+          Condition="'$(Configuration)' == 'Release' and '$(TargetFramework)' == 'net472'">
+    <PropertyGroup>
+      <_OcrModelCacheDir Condition="Exists('$(MSBuildProjectDirectory)\..\OCRLibrary\Models\ppocrv4\ch_PP-OCRv4_det_mobile.onnx') and Exists('$(MSBuildProjectDirectory)\..\OCRLibrary\Models\ppocrv4\ch_PP-OCRv4_rec_mobile.onnx')">$(MSBuildProjectDirectory)\..\OCRLibrary\Models\ppocrv4</_OcrModelCacheDir>
+      <_OcrModelCacheDir Condition="'$(_OcrModelCacheDir)' == '' and Exists('$(LOCALAPPDATA)\DDDTranslator\ocr_models\ppocrv4\ch_PP-OCRv4_det_mobile.onnx') and Exists('$(LOCALAPPDATA)\DDDTranslator\ocr_models\ppocrv4\ch_PP-OCRv4_rec_mobile.onnx')">$(LOCALAPPDATA)\DDDTranslator\ocr_models\ppocrv4</_OcrModelCacheDir>
+      <_OcrModelCacheDir Condition="'$(_OcrModelCacheDir)' == ''">$(IntermediateOutputPath)single_embed\ocr_models</_OcrModelCacheDir>
+    </PropertyGroup>
+    <EnsureOcrModelsForSingleExe TargetDir="$(_OcrModelCacheDir)"
+                                 Condition="!Exists('$(_OcrModelCacheDir)\ch_PP-OCRv4_det_mobile.onnx') or !Exists('$(_OcrModelCacheDir)\ch_ppocr_mobile_v2.0_cls_mobile.onnx') or !Exists('$(_OcrModelCacheDir)\ch_PP-OCRv4_rec_mobile.onnx')" />
+  </Target>
+
   <Target Name="EmbedSingleFileDependencies"
+          DependsOnTargets="EnsureSingleExeOcrModels"
           AfterTargets="ResolveAssemblyReferences"
           BeforeTargets="PrepareResourceNames"
           Condition="'$(Configuration)' == 'Release' and '$(TargetFramework)' == 'net472'">
     <ItemGroup>
       <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\OCRLibrary\bin\$(Configuration)\$(TargetFramework)\x64\*.dll" />
       <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\OCRLibrary\bin\$(Configuration)\$(TargetFramework)\x86\*.dll" />
+      <_SingleExeNativeInputs Include="$(PkgMicrosoft_ML_OnnxRuntime)\runtimes\win-x64\native\onnxruntime*.dll" Condition="'$(PkgMicrosoft_ML_OnnxRuntime)' != ''" />
+      <_SingleExeNativeInputs Include="$(PkgMicrosoft_ML_OnnxRuntime)\runtimes\win-x86\native\onnxruntime*.dll" Condition="'$(PkgMicrosoft_ML_OnnxRuntime)' != ''" />
       <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\SQLHelperLibrary\bin\$(Configuration)\$(TargetFramework)\runtimes\win-x64\native\*.dll" />
       <_SingleExeNativeInputs Include="$(MSBuildProjectDirectory)\..\SQLHelperLibrary\bin\$(Configuration)\$(TargetFramework)\runtimes\win-x86\native\*.dll" />
+      <_SingleExeNativeInputs Include="$(_OcrModelCacheDir)\*.onnx" />
     </ItemGroup>
     <PrepareSingleExeEmbedResources Files="@(ReferenceCopyLocalPaths);@(_SingleExeNativeInputs)"
                                     StagingDir="$(IntermediateOutputPath)single_embed">

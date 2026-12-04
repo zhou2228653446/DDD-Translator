@@ -58,6 +58,38 @@ namespace MisakaTranslator_WPF.SettingsPages
                 }
             }
 
+            RefreshRapidModelStatus();
+        }
+
+        private void RefreshRapidModelStatus()
+        {
+            if (RapidModelManager.IsReady)
+            {
+                double mb = RapidModelManager.GetInstalledSizeBytes() / 1048576.0;
+                RapidModelStatusText.Text = $"PP-OCRv4 离线高精度模型：已内置/就绪 ({mb:F1} MB)";
+                RapidDownloadBtn.Content = "模型已就绪";
+            }
+            else
+            {
+                RapidModelStatusText.Text = "PP-OCRv4 离线高精度模型：未下载（当前本地提字将自动使用 WindowsOCR）";
+                RapidDownloadBtn.Content = "一键下载 PP-OCRv4 模型 (~15.4 MB)";
+            }
+        }
+
+        private async void RapidDownloadBtn_Click(object sender, RoutedEventArgs e)
+        {
+            RapidDownloadBtn.IsEnabled = false;
+            var progress = new Progress<(string Stage, double Percent)>(p =>
+            {
+                RapidModelStatusText.Text = $"{p.Stage} ({p.Percent:F0}%)";
+            });
+            var (ok, msg) = await RapidModelManager.DownloadModelsAsync(progress);
+            RapidDownloadBtn.IsEnabled = true;
+            RefreshRapidModelStatus();
+            if (ok)
+                HandyControl.Controls.Growl.SuccessGlobal(msg);
+            else
+                HandyControl.Controls.Growl.WarningGlobal(msg);
         }
 
         private void OCRsourceCombox_SelectionChanged(object sender, SelectionChangedEventArgs e)

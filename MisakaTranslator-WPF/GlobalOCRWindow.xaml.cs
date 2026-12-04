@@ -389,6 +389,22 @@ namespace MisakaTranslator_WPF
             if (source == "TencentOCR" && (string.IsNullOrWhiteSpace(Common.appSettings.TXOSecretId) || string.IsNullOrWhiteSpace(Common.appSettings.TXOSecretKey)))
                 return (null, false, "当前 OCR 引擎为 TencentOCR，但尚未配置 SecretId / SecretKey。请到设置页填写，或改用免 Key 的 WindowsOCR。", null, null);
 
+            if (source == "RapidOCR")
+            {
+                var rocr = new RapidOnnxOCR();
+                rocr.SetOCRSourceLang(ocrLang);
+                if (!rocr.OCR_Init("", ""))
+                    return (null, false, rocr.GetLastError(), null, null);
+
+                var rawLines = await rocr.RecognizeWithBoundsAsync(img);
+                if (rawLines.Count == 0 && !string.IsNullOrWhiteSpace(rocr.GetLastError()))
+                    return (null, false, rocr.GetLastError(), null, null);
+
+                var merged = ImageBackfillService.PrepareOcrBlocks(img, rawLines, mergeLines: true);
+                string text = QuickOcrService.FormatBlocksAsText(rawLines);
+                return (text, false, rocr.GetLastError() ?? "", merged, "RapidOCR");
+            }
+
             if (source == "WindowsOCR")
             {
                 var wocr = new WindowsOCR();
