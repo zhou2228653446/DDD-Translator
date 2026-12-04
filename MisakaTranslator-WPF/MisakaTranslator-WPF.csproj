@@ -7,6 +7,14 @@
     <ApplicationManifest>Properties\App.manifest</ApplicationManifest>
     <ApplicationIcon>logo.ico</ApplicationIcon>
     <RootNamespace>MisakaTranslator_WPF</RootNamespace>
+    <AssemblyName>DDDTranslator</AssemblyName>
+    <AssemblyTitle>DDD截图·翻译助手</AssemblyTitle>
+    <Product>DDD截图·翻译助手</Product>
+    <Company>DDD Translator</Company>
+    <Authors>DDD Translator</Authors>
+    <Description>DDD截图·翻译助手 - 离线高精度提字、专业截图贴图与实时翻译工具</Description>
+    <Version>3.1.0.0</Version>
+    <InformationalVersion>3.1.0</InformationalVersion>
     <StartupObject>MisakaTranslator_WPF.Program</StartupObject>
     <UseWin32>true</UseWin32>
   </PropertyGroup>
@@ -16,8 +24,6 @@
     <Resource Include="logo.ico" />
     <Resource Include="GuidePages\Completation.png" />
     <Resource Include="GuidePages\Completation_small.png" />
-    <Resource Include="SettingsPages\AboutV2.jpg" />
-    <Resource Include="SettingsPages\AboutV2_small.jpg" />
     <None Update="textRepairPlugins\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

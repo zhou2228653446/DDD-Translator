@@ -466,7 +466,7 @@ namespace TranslatorLibrary.LLM
                 new[] { "openai/gpt-4o-mini", "anthropic/claude-sonnet-4.5", "google/gemini-2.5-flash", "deepseek/deepseek-chat" },
                 "https://openrouter.ai/keys",
                 "一个 Key 通吃多家模型，模型名形如 厂商/型号。",
-                new[] { ("HTTP-Referer", "https://github.com/hanmin0822/MisakaTranslator"), ("X-Title", "MisakaTranslator") }),
+                new[] { ("HTTP-Referer", "https://github.com/zhou2228653446/DDD-Translator"), ("X-Title", "DDDTranslator") }),
 
             Preset("relay", "自建中转（One API / New API 等）", GroupRelay, ApiWire.OpenAiChat, ApiAuth.Bearer,
                 "http://localhost:3000/v1/chat/completions",

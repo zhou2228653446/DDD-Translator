@@ -67,7 +67,7 @@ namespace OCRLibrary
 
             HttpWebRequest request = WebRequest.CreateHttp(sb2.ToString());
             request.Timeout = 8000;
-            request.UserAgent = "MisakaTranslator";
+            request.UserAgent = "DDDTranslator";
 
             try
             {

@@ -39,7 +39,7 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="38" Height="38" CornerRadius="12" BorderBrush="#D6DCF5" BorderThickness="1">
                             <Border.Background>
-                                <ImageBrush ImageSource="pack://application:,,,/MisakaTranslator-WPF;component/logo.ico" Stretch="UniformToFill"/>
+                                <ImageBrush ImageSource="pack://application:,,,/DDDTranslator;component/logo.ico" Stretch="UniformToFill"/>
                             </Border.Background>
                         </Border>
                         <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
@@ -436,7 +436,7 @@
         </hc:Drawer>
 
         <!-- ===== 现代系统托盘菜单 ===== -->
-        <hc:NotifyIcon Token="DddTranslator" x:Name="NotifyIconContextContent" Text="DDD截图·翻译助手" IsBlink="False" Visibility="Visible" Icon="pack://application:,,,/MisakaTranslator-WPF;component/logo.ico">
+        <hc:NotifyIcon Token="DddTranslator" x:Name="NotifyIconContextContent" Text="DDD截图·翻译助手" IsBlink="False" Visibility="Visible" Icon="pack://application:,,,/DDDTranslator;component/logo.ico">
             <hc:NotifyIcon.ContextContent>
                 <Grid Margin="8" Width="256">
                     <Border CornerRadius="16" Background="White" Effect="{StaticResource PopupShadow}" IsHitTestVisible="False"/>

@@ -230,7 +230,7 @@ namespace MisakaTranslator_WPF
             var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             string currentVersion = version.ToString();
 
-            string url = "https://hanmin0822.github.io/MisakaTranslator/index.html";
+            string url = "https://raw.githubusercontent.com/zhou2228653446/DDD-Translator/master/index.html";
 
             string strResult = "";
 

@@ -8,13 +8,29 @@
       d:DesignHeight="450" d:DesignWidth="594"
       Title="AboutPage">
 
-    <Grid Background="White">
+    <Grid Background="Transparent" Margin="20">
         <Grid.RowDefinitions>
-            <RowDefinition Height="5*" />
-            <RowDefinition Height="1*" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Image Grid.Row="0" Source="AboutV2_small.jpg" Margin="20"></Image>
-        <Button Grid.Row="1" Content="{StaticResource AboutPage_BtnHelp}" HorizontalAlignment="Left" Margin="20" Click="BtnHelp_Click"></Button>
-        <Button Grid.Row="1" Content="{StaticResource AboutPage_BtnGithub}" HorizontalAlignment="Right" Margin="20" Click="BtnGithub_Click"></Button>
+        <Border Grid.Row="0" Background="White" BorderBrush="#E5E8F7" BorderThickness="1" CornerRadius="16" Padding="28">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                <Border Width="76" Height="76" CornerRadius="20" BorderBrush="#D6DCF5" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,16">
+                    <Border.Background>
+                        <ImageBrush ImageSource="pack://application:,,,/DDDTranslator;component/logo.ico" Stretch="UniformToFill"/>
+                    </Border.Background>
+                </Border>
+                <TextBlock Text="DDD截图·翻译助手" FontSize="22" FontWeight="Bold" Foreground="#1E2438" HorizontalAlignment="Center"/>
+                <Border Background="#EEF0FF" CornerRadius="8" Padding="10,3" HorizontalAlignment="Center" Margin="0,8,0,14">
+                    <TextBlock Text="v3.1.0 · 单文件便携版 (DDDTranslator)" FontSize="12" FontWeight="SemiBold" Foreground="#5B6EF5"/>
+                </Border>
+                <TextBlock Text="集专业截图贴图、PP-OCRv4 离线高精度扫选提字、原图译文回填与多引擎 / AI 大模型翻译于一体的轻量桌面助手。"
+                           TextWrapping="Wrap" TextAlignment="Center" FontSize="13" LineHeight="21" Foreground="#5B6280"/>
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+            <Button Content="{StaticResource AboutPage_BtnHelp}" Margin="0,0,16,0" Padding="18,8" Click="BtnHelp_Click"/>
+            <Button Content="{StaticResource AboutPage_BtnGithub}" Padding="18,8" Click="BtnGithub_Click"/>
+        </StackPanel>
     </Grid>
 </Page>

@@ -145,7 +145,7 @@ namespace TranslatorLibrary
             {
                 client = new HttpClient() { Timeout = timeout };
             }
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MisakaTranslator");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("DDDTranslator");
             return client;
         }
 

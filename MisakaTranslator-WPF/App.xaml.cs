@@ -105,7 +105,7 @@ namespace MisakaTranslator_WPF
             sw.WriteLine("CurrentTime:" + DateTime.Now.ToString("g"));
             sw.WriteLine("dotNetVersion:" + Environment.Version);
             var version = Assembly.GetExecutingAssembly().GetName().Version;
-            sw.WriteLine("MisakaTranslatorVersion:" + version.ToString());
+            sw.WriteLine("DDDTranslatorVersion:" + version.ToString());
 
             if (errorMessage != null)
             {

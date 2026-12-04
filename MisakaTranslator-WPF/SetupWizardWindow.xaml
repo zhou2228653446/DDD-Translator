@@ -31,7 +31,7 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="34" Height="34" CornerRadius="10" BorderBrush="#D6DCF5" BorderThickness="1" Margin="0,0,11,0">
                             <Border.Background>
-                                <ImageBrush ImageSource="pack://application:,,,/MisakaTranslator-WPF;component/logo.ico" Stretch="UniformToFill"/>
+                                <ImageBrush ImageSource="pack://application:,,,/DDDTranslator;component/logo.ico" Stretch="UniformToFill"/>
                             </Border.Background>
                         </Border>
                         <StackPanel VerticalAlignment="Center">

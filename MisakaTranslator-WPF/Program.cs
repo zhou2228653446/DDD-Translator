@@ -15,8 +15,8 @@ namespace MisakaTranslator_WPF
 {
     static internal class Program
     {
-        private const string InstanceMutexName = @"Local\MisakaTranslator_SingleInstance_Mutex";
-        private const string WakeEventName = @"Local\MisakaTranslator_WakeMainWindow_Event";
+        private const string InstanceMutexName = @"Local\DDDTranslator_SingleInstance_Mutex";
+        private const string WakeEventName = @"Local\DDDTranslator_WakeMainWindow_Event";
 
         static unsafe bool IsElevated()
         {
